@@ -1,11 +1,13 @@
 import express from 'express';
 import { store } from '../data/store.js';
 import { authenticateToken } from '../middleware/auth.js';
-import { 
-  calculateScheduleMetrics, 
-  calculateCertificateScore, 
-  TOTAL_PROGRAM_SESSIONS, 
-  formatDate 
+import {
+  calculateScheduleMetrics,
+  calculateCertificateScore,
+  getPlanConfig,
+  getProgramMeta,
+  formatDate,
+  describePlan,
 } from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
@@ -19,11 +21,6 @@ function latestCompletedDate(userId) {
   return completedDates[completedDates.length - 1] || "";
 }
 
-/**
- * Older certificates only stored the issue date. Backfill the programme period
- * from the participant's enrolment and their last completed session so the
- * template can always show the actual duration.
- */
 function ensureCertificateDates(certificate, userId) {
   if (!certificate) return null;
 
@@ -45,6 +42,11 @@ function ensureCertificateDates(certificate, userId) {
   ) || certificate;
 }
 
+function getUserPlan(userId) {
+  const enrolment = store.findOne('enrolments', e => e.userId === userId);
+  return getPlanConfig(enrolment || { planType: 'canonical90' });
+}
+
 // GET /api/certificates/eligibility
 router.get('/eligibility', authenticateToken, (req, res) => {
   try {
@@ -56,6 +58,8 @@ router.get('/eligibility', authenticateToken, (req, res) => {
 
     const userId = req.user.id;
     const enrolment = store.findOne('enrolments', e => e.userId === userId);
+    const plan = getPlanConfig(enrolment || {});
+    const meta = getProgramMeta(plan);
     const userSessionLogs = store.find('sessionLogs', s => s.userId === userId);
 
     const sessionsMap = {};
@@ -67,8 +71,8 @@ router.get('/eligibility', authenticateToken, (req, res) => {
       };
     });
 
-    const metrics = calculateScheduleMetrics(enrolment?.startDate, sessionsMap, formatDate(new Date()));
-    const scoreInfo = calculateCertificateScore(metrics.totalSessionsCompleted, metrics.missedDaysCount);
+    const metrics = calculateScheduleMetrics(enrolment?.startDate, sessionsMap, formatDate(new Date()), plan);
+    const scoreInfo = calculateCertificateScore(metrics.totalSessionsCompleted, metrics.missedDaysCount, meta.totalSessions, meta.totalDays);
 
     const existingCert = ensureCertificateDates(
       store.findOne('certificates', c => c.userId === userId),
@@ -78,7 +82,12 @@ router.get('/eligibility', authenticateToken, (req, res) => {
     res.json({
       isEligible: scoreInfo.isEligible,
       totalSessionsCompleted: metrics.totalSessionsCompleted,
-      requiredSessions: TOTAL_PROGRAM_SESSIONS,
+      requiredSessions: meta.totalSessions,
+      totalDays: meta.totalDays,
+      dailyPages: plan.dailyPages,
+      planType: plan.planType,
+      planDescriptionEn: describePlan(plan, 'en'),
+      planDescriptionAr: describePlan(plan, 'ar'),
       missedDaysCount: metrics.missedDaysCount,
       scorePercent: scoreInfo.scorePercent,
       gradeTitleEn: scoreInfo.gradeTitleEn,
@@ -86,6 +95,7 @@ router.get('/eligibility', authenticateToken, (req, res) => {
       certificate: existingCert || null
     });
   } catch (err) {
+    console.error("Eligibility error:", err);
     res.status(500).json({ error: "Failed to evaluate certificate eligibility." });
   }
 });
@@ -102,6 +112,8 @@ router.post('/generate', authenticateToken, (req, res) => {
     const userId = req.user.id;
     const user = store.findOne('users', u => u.id === userId);
     const enrolment = store.findOne('enrolments', e => e.userId === userId);
+    const plan = getPlanConfig(enrolment || {});
+    const meta = getProgramMeta(plan);
     const userSessionLogs = store.find('sessionLogs', s => s.userId === userId);
 
     const sessionsMap = {};
@@ -113,16 +125,15 @@ router.post('/generate', authenticateToken, (req, res) => {
       };
     });
 
-    const metrics = calculateScheduleMetrics(enrolment?.startDate, sessionsMap, formatDate(new Date()));
-    const scoreInfo = calculateCertificateScore(metrics.totalSessionsCompleted, metrics.missedDaysCount);
+    const metrics = calculateScheduleMetrics(enrolment?.startDate, sessionsMap, formatDate(new Date()), plan);
+    const scoreInfo = calculateCertificateScore(metrics.totalSessionsCompleted, metrics.missedDaysCount, meta.totalSessions, meta.totalDays);
 
     if (!scoreInfo.isEligible) {
-      return res.status(403).json({ 
-        error: `Ineligible for certificate. You have completed ${metrics.totalSessionsCompleted} of ${TOTAL_PROGRAM_SESSIONS} required sessions.` 
+      return res.status(403).json({
+        error: `Ineligible for certificate. You have completed ${metrics.totalSessionsCompleted} of ${meta.totalSessions} required sessions.`
       });
     }
 
-    // Check if certificate already exists
     let certificate = ensureCertificateDates(
       store.findOne('certificates', c => c.userId === userId),
       userId
@@ -142,10 +153,16 @@ router.post('/generate', authenticateToken, (req, res) => {
         startDate: enrolment?.startDate || "",
         completionDate: latestCompletedDate(userId) || formatDate(new Date()),
         totalSessionsCompleted: metrics.totalSessionsCompleted,
+        totalSessionsTarget: meta.totalSessions,
         missedDaysCount: metrics.missedDaysCount,
         scorePercent: scoreInfo.scorePercent,
         gradeTitleEn: scoreInfo.gradeTitleEn,
         gradeTitleAr: scoreInfo.gradeTitleAr,
+        planType: plan.planType,
+        dailyPages: plan.dailyPages,
+        totalDays: meta.totalDays,
+        planDescriptionEn: describePlan(plan, 'en'),
+        planDescriptionAr: describePlan(plan, 'ar'),
         directorNameEn: settings.directorNameEn,
         directorNameAr: settings.directorNameAr,
         signatureTitleEn: settings.signatureTitleEn,
@@ -192,9 +209,9 @@ router.get('/verify/:certNumber', (req, res) => {
     const cert = store.findOne('certificates', c => c.certificateNumber.toUpperCase() === certNumber);
 
     if (!cert) {
-      return res.status(404).json({ 
-        isValid: false, 
-        message: "No certificate found matching this verification code." 
+      return res.status(404).json({
+        isValid: false,
+        message: "No certificate found matching this verification code."
       });
     }
 
@@ -204,6 +221,13 @@ router.get('/verify/:certNumber', (req, res) => {
         certificateNumber: cert.certificateNumber,
         participantName: cert.participantName,
         issueDate: cert.issueDate,
+        startDate: cert.startDate || "",
+        completionDate: cert.completionDate || cert.issueDate,
+        totalDays: cert.totalDays || 90,
+        dailyPages: cert.dailyPages || null,
+        planType: cert.planType || 'canonical90',
+        planDescriptionEn: cert.planDescriptionEn || "",
+        planDescriptionAr: cert.planDescriptionAr || "",
         scorePercent: cert.scorePercent,
         gradeTitleEn: cert.gradeTitleEn,
         gradeTitleAr: cert.gradeTitleAr,

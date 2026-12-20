@@ -23,10 +23,11 @@ import { useProgram } from '../context/ProgramContext';
 import { 
   formatDisplayDate, 
   getJuzDetails, 
-  CANONICAL_PROGRAM,
   diffDays,
-  formatDate
+  formatDate,
+  describePlan
 } from '../utils/scheduleEngine.js';
+import MushafReader from './MushafReader.jsx';
 
 export default function Dashboard({ setActiveTab }) {
   const { currentUser } = useAuth();
@@ -41,7 +42,11 @@ export default function Dashboard({ setActiveTab }) {
     dailyInspiration, 
     markSessionComplete, 
     undoSessionComplete,
-    currentDateStr
+    currentDateStr,
+    programDays,
+    plan,
+    totalDays,
+    totalSessions
   } = useProgram();
 
   const [copiedQuote, setCopiedQuote] = useState(false);
@@ -51,7 +56,7 @@ export default function Dashboard({ setActiveTab }) {
   // Default to the earliest unfinished day, but if that day is still in the
   // future, show today's scheduled day instead so we never present a locked
   // next-day task as the active card.
-  const todayProgramDayNumber = Math.min(90, Math.max(1, diffDays(startDate, currentDateStr) + 1));
+  const todayProgramDayNumber = Math.min(totalDays || 90, Math.max(1, diffDays(startDate, currentDateStr) + 1));
   const defaultDayNumber = isDayUnlocked(activeDay?.dayNumber || 1)
     ? (activeDay?.dayNumber || 1)
     : todayProgramDayNumber;
@@ -691,9 +696,31 @@ export default function Dashboard({ setActiveTab }) {
           </div>
         )}
 
+        {/* Actual Uthmani Mushaf reading (assigned pages for the selected day) */}
+        {displayedDay?.assignedPages?.length > 0 && (
+          <div className="pt-5 mt-5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  {language === 'ar' ? 'اقرأ من المصحف (الرسم العثماني)' : 'Read from the Mushaf (Uthmani Script)'}
+                </h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {language === 'ar'
+                    ? `صفحات اليوم: ${displayedDay.pageLabelAr || ''} — اقرأها ثم علّم اليوم كمكتمل.`
+                    : `Today's assigned pages: ${displayedDay.pageLabelEn || ''}. Read them, then mark the day as completed.`}
+                </p>
+              </div>
+              <div className="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                {displayedDay.assignedPages.length} {language === 'ar' ? 'صفحة' : (displayedDay.assignedPages.length === 1 ? 'page' : 'pages')}
+              </div>
+            </div>
+            <MushafReader pages={displayedDay.assignedPages} language={language} />
+          </div>
+        )}
+
       </section>
 
-      {/* 4. 90-Day Quick Strip Roadmap */}
+      {/* 4. Reading Plan Roadmap */}
       <section className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <div>

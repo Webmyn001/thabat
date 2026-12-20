@@ -1,50 +1,75 @@
 import express from 'express';
 import { store } from '../data/store.js';
 import { authenticateToken } from '../middleware/auth.js';
-import { 
-  CANONICAL_PROGRAM, 
-  ALL_SESSIONS_LIST, 
-  calculateScheduleMetrics, 
+import {
+  getProgramMeta,
+  calculateScheduleMetrics,
   addDays,
-  formatDate 
+  formatDate,
+  getPlanConfig,
+  normalizeDailyPages,
 } from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
 
+function getOrCreateEnrolment(userId) {
+  let enrolment = store.findOne('enrolments', e => e.userId === userId);
+  if (!enrolment) {
+    enrolment = store.insert('enrolments', {
+      userId,
+      startDate: formatDate(new Date()),
+      planType: 'canonical90',
+      dailyPages: null,
+      totalDays: 90,
+      currentProgramDay: 1,
+      currentPhase: 1,
+      isCompleted: false,
+      createdAt: new Date().toISOString()
+    });
+  } else if (!enrolment.planType) {
+    // Backfill legacy enrolments in-place so all downstream logic has a plan.
+    enrolment = store.update('enrolments', e => e.userId === userId, {
+      planType: 'canonical90',
+      dailyPages: null,
+      totalDays: 90,
+    }) || { ...enrolment, planType: 'canonical90', dailyPages: null, totalDays: 90 };
+  }
+  return enrolment;
+}
+
+function buildSessionsMap(userId) {
+  const userSessionLogs = store.find('sessionLogs', s => s.userId === userId);
+  const sessionsMap = {};
+  userSessionLogs.forEach(s => {
+    sessionsMap[s.sessionId] = {
+      isCompleted: s.isCompleted,
+      completedAt: s.completedAt,
+      completedDate: s.completedDate
+    };
+  });
+  return sessionsMap;
+}
+
 // GET /api/program/status
-// Returns current participant's revision status, rolling state, and history
 router.get('/status', authenticateToken, (req, res) => {
   try {
     const userId = req.user.id;
-    let enrolment = store.findOne('enrolments', e => e.userId === userId);
-    
-    if (!enrolment) {
-      enrolment = store.insert('enrolments', {
-        userId,
-        startDate: formatDate(new Date()),
-        currentProgramDay: 1,
-        currentPhase: 1,
-        isCompleted: false,
-        createdAt: new Date().toISOString()
-      });
-    }
-
-    // Load user's sessions from store
-    const userSessionLogs = store.find('sessionLogs', s => s.userId === userId);
-    const sessionsMap = {};
-    userSessionLogs.forEach(s => {
-      sessionsMap[s.sessionId] = {
-        isCompleted: s.isCompleted,
-        completedAt: s.completedAt,
-        completedDate: s.completedDate
-      };
-    });
-
+    const enrolment = getOrCreateEnrolment(userId);
+    const plan = getPlanConfig(enrolment);
+    const meta = getProgramMeta(plan);
+    const sessionsMap = buildSessionsMap(userId);
     const todayDateStr = formatDate(new Date());
-    const metrics = calculateScheduleMetrics(enrolment.startDate, sessionsMap, todayDateStr);
+    const metrics = calculateScheduleMetrics(enrolment.startDate, sessionsMap, todayDateStr, plan);
 
     res.json({
-      enrolment,
+      enrolment: { ...enrolment, ...plan, totalDays: meta.totalDays },
+      plan: {
+        ...plan,
+        totalDays: meta.totalDays,
+        totalSessions: meta.totalSessions,
+        totalPages: meta.totalPages,
+      },
+      programDays: meta.days,
       sessions: sessionsMap,
       metrics,
       todayDateStr
@@ -56,7 +81,6 @@ router.get('/status', authenticateToken, (req, res) => {
 });
 
 // POST /api/program/complete-session
-// Enforces: "users should not be able to mark for the next day today, it should only be for that day"
 router.post('/complete-session', authenticateToken, (req, res) => {
   try {
     const userId = req.user.id;
@@ -66,37 +90,31 @@ router.post('/complete-session', authenticateToken, (req, res) => {
       return res.status(400).json({ error: "Day number and session type are required." });
     }
 
-    const sessionId = sessionType === 'daily' ? `d${dayNumber}_daily` : `d${dayNumber}_${sessionType}`;
-    
-    // Find canonical session definition
-    const canonicalSession = ALL_SESSIONS_LIST.find(s => s.id === sessionId);
+    const enrolment = getOrCreateEnrolment(userId);
+    const plan = getPlanConfig(enrolment);
+    const meta = getProgramMeta(plan);
+
+    const sessionId = `d${dayNumber}_${sessionType}`;
+    const canonicalSession = meta.sessions.find(s => s.id === sessionId);
     if (!canonicalSession) {
       return res.status(404).json({ error: "Invalid session identifier." });
     }
 
-    const enrolment = store.findOne('enrolments', e => e.userId === userId);
-
     const todayDateStr = formatDate(new Date());
-
-    // Rule: a day's sessions unlock on that day's scheduled calendar date.
-    // Day 1 is the enrolment start date, day 2 the next day, and so on.
-    // This prevents marking tomorrow's task today even if today's work is done.
     const startDateStr = enrolment?.startDate || todayDateStr;
     const scheduledDate = addDays(startDateStr, Number(dayNumber) - 1);
     if (scheduledDate > todayDateStr) {
-      return res.status(403).json({ 
-        error: `This day is scheduled for ${scheduledDate}. You can only mark its sessions on or after that date.` 
+      return res.status(403).json({
+        error: `This day is scheduled for ${scheduledDate}. You can only mark its sessions on or after that date.`
       });
     }
 
-    // Check if session is already completed
     const existingLog = store.findOne('sessionLogs', s => s.userId === userId && s.sessionId === sessionId);
     if (existingLog && existingLog.isCompleted) {
-      return res.status(400).json({ error: "This revision session has already been marked completed." });
+      return res.status(400).json({ error: "This reading session has already been marked completed." });
     }
 
     const now = new Date();
-    // Never record a completion date in the future.
     const effectiveDate = dateOverride && dateOverride <= todayDateStr
       ? dateOverride
       : formatDate(now);
@@ -111,29 +129,20 @@ router.post('/complete-session', authenticateToken, (req, res) => {
       store.insert('sessionLogs', {
         userId,
         sessionId,
-        programDay: dayNumber,
+        programDay: Number(dayNumber),
         sessionType,
-        assignedJuz: canonicalSession.assignedJuz,
+        assignedJuz: canonicalSession.assignedJuz || [],
+        startPage: canonicalSession.startPage || null,
+        endPage: canonicalSession.endPage || null,
         isCompleted: true,
         completedAt: now.toISOString(),
         completedDate: effectiveDate
       });
     }
 
-    // Recompute metrics
-    const updatedLogs = store.find('sessionLogs', s => s.userId === userId);
-    const updatedMap = {};
-    updatedLogs.forEach(s => {
-      updatedMap[s.sessionId] = {
-        isCompleted: s.isCompleted,
-        completedAt: s.completedAt,
-        completedDate: s.completedDate
-      };
-    });
+    const updatedMap = buildSessionsMap(userId);
+    const newMetrics = calculateScheduleMetrics(enrolment?.startDate, updatedMap, todayDateStr, plan);
 
-    const newMetrics = calculateScheduleMetrics(enrolment?.startDate, updatedMap, todayDateStr);
-
-    // Check if entire 90-day program is finished
     if (newMetrics.isAllCompleted && !enrolment.isCompleted) {
       store.update('enrolments', e => e.id === enrolment.id, {
         isCompleted: true,
@@ -157,25 +166,21 @@ router.post('/undo-session', authenticateToken, (req, res) => {
   try {
     const userId = req.user.id;
     const { dayNumber, sessionType } = req.body;
-    const sessionId = sessionType === 'daily' ? `d${dayNumber}_daily` : `d${dayNumber}_${sessionType}`;
+    const sessionId = `d${dayNumber}_${sessionType}`;
 
     const existingLog = store.findOne('sessionLogs', s => s.userId === userId && s.sessionId === sessionId);
     if (existingLog) {
       store.delete('sessionLogs', s => s.id === existingLog.id);
     }
 
-    const updatedLogs = store.find('sessionLogs', s => s.userId === userId);
-    const updatedMap = {};
-    updatedLogs.forEach(s => {
-      updatedMap[s.sessionId] = {
-        isCompleted: s.isCompleted,
-        completedAt: s.completedAt,
-        completedDate: s.completedDate
-      };
-    });
+    const enrolment = getOrCreateEnrolment(userId);
+    const plan = getPlanConfig(enrolment);
+    const updatedMap = buildSessionsMap(userId);
+    const newMetrics = calculateScheduleMetrics(enrolment?.startDate, updatedMap, formatDate(new Date()), plan);
 
-    const enrolment = store.findOne('enrolments', e => e.userId === userId);
-    const newMetrics = calculateScheduleMetrics(enrolment?.startDate, updatedMap, formatDate(new Date()));
+    if (enrolment.isCompleted && !newMetrics.isAllCompleted) {
+      store.update('enrolments', e => e.id === enrolment.id, { isCompleted: false, completedAt: null });
+    }
 
     res.json({
       message: "Session confirmation undone.",
@@ -196,7 +201,6 @@ router.post('/update-start-date', authenticateToken, (req, res) => {
     if (!startDate) {
       return res.status(400).json({ error: "Valid start date is required." });
     }
-
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
       return res.status(400).json({ error: "Please provide a valid programme start date." });
     }
@@ -208,10 +212,80 @@ router.post('/update-start-date', authenticateToken, (req, res) => {
       });
     }
 
+    getOrCreateEnrolment(userId);
     store.update('enrolments', e => e.userId === userId, { startDate });
     res.json({ message: "Programme start date successfully updated.", startDate });
   } catch (err) {
     res.status(500).json({ error: "Failed to update start date." });
+  }
+});
+
+// POST /api/program/update-plan
+// Updates the reading plan (daily pages). If the user already has progress,
+// the client must send resetProgress=true to confirm the reset.
+router.post('/update-plan', authenticateToken, (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { planType, dailyPages, resetProgress } = req.body;
+
+    const enrolment = getOrCreateEnrolment(userId);
+    const existingLogs = store.find('sessionLogs', s => s.userId === userId && s.isCompleted);
+
+    let nextPlan;
+    if (planType === 'canonical90') {
+      nextPlan = { planType: 'canonical90', dailyPages: null, totalDays: 90 };
+    } else {
+      const normalizedPages = normalizeDailyPages(dailyPages);
+      if (!normalizedPages) {
+        return res.status(400).json({ error: "Please choose a valid daily page target between 1 and 60 pages." });
+      }
+      nextPlan = getPlanConfig({ planType: 'custom_pages', dailyPages: normalizedPages });
+    }
+
+    const samePlan = (enrolment.planType || 'canonical90') === nextPlan.planType
+      && Number(enrolment.dailyPages || 0) === Number(nextPlan.dailyPages || 0);
+    if (samePlan) {
+      return res.json({ message: "This reading plan is already active.", enrolment, plan: nextPlan });
+    }
+
+    if (existingLogs.length > 0 && !resetProgress) {
+      return res.status(409).json({
+        error: "Changing your reading plan will reset your existing progress. Please confirm the reset to continue.",
+        requiresResetConfirmation: true,
+        completedSessions: existingLogs.length,
+      });
+    }
+
+    if (existingLogs.length > 0 && resetProgress) {
+      store.delete('sessionLogs', s => s.userId === userId);
+    }
+
+    const updated = store.update('enrolments', e => e.userId === userId, {
+      planType: nextPlan.planType,
+      dailyPages: nextPlan.dailyPages,
+      totalDays: nextPlan.totalDays,
+      isCompleted: false,
+      completedAt: null,
+      currentProgramDay: 1,
+      currentPhase: 1,
+    });
+
+    const plan = getPlanConfig(updated || nextPlan);
+    const meta = getProgramMeta(plan);
+    const sessionsMap = buildSessionsMap(userId);
+    const metrics = calculateScheduleMetrics((updated || enrolment).startDate, sessionsMap, formatDate(new Date()), plan);
+
+    res.json({
+      message: "Reading plan updated successfully.",
+      enrolment: { ...(updated || enrolment), ...plan },
+      plan: { ...plan, totalDays: meta.totalDays, totalSessions: meta.totalSessions, totalPages: meta.totalPages },
+      programDays: meta.days,
+      sessions: sessionsMap,
+      metrics,
+    });
+  } catch (err) {
+    console.error("Update plan error:", err);
+    res.status(500).json({ error: "Failed to update reading plan." });
   }
 });
 

@@ -12,11 +12,12 @@ import {
   ArrowLeft,
   KeyRound,
   RotateCw,
-  ShieldCheck
+  ShieldCheck,
+  BookOpen
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { formatDate } from '../utils/scheduleEngine';
+import { formatDate, TOTAL_QURAN_PAGES, normalizeDailyPages } from '../utils/scheduleEngine';
 import thabatLogo from '../assets/thabat-logo.png';
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOpenAdminPortal, onSuccess }) {
@@ -31,6 +32,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
   const [phone, setPhone] = useState('');
   const [startDate, setStartDate] = useState(formatDate(new Date()));
   const [hifzDeclaration, setHifzDeclaration] = useState(false);
+  const [planMode, setPlanMode] = useState('custom_pages'); // 'custom_pages' | 'canonical90'
+  const [dailyPages, setDailyPages] = useState('10');
 
   // OTP Verification state
   const [otpCode, setOtpCode] = useState('');
@@ -40,6 +43,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const todayStr = formatDate(new Date());
+  const normalizedDailyPages = normalizeDailyPages(dailyPages);
+  const customTotalDays = normalizedDailyPages ? Math.ceil(TOTAL_QURAN_PAGES / normalizedDailyPages) : null;
 
   // Synchronize mode when modal opens or initialMode changes
   useEffect(() => {
@@ -85,7 +90,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
           phone,
           startDate,
           hifzDeclarationAccepted: true,
-          preferredLanguage: language
+          preferredLanguage: language,
+          planType: planMode,
+          dailyPages: planMode === 'custom_pages' ? Number(dailyPages) : undefined
         });
         if (res.requiresOtp) {
           setActiveEmail(res.email || email);
@@ -343,6 +350,53 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
                         className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                       />
                     </div>
+                  </div>
+                )}
+
+                {/* Reading plan (Register only) */}
+                {mode === 'register' && (
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        {language === 'ar' ? 'خطة القراءة اليومية' : 'Daily Reading Plan'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer transition-colors ${planMode === 'custom_pages' ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'}`}>
+                        <input type="radio" name="planMode" value="custom_pages" checked={planMode === 'custom_pages'} onChange={() => setPlanMode('custom_pages')} className="mt-0.5 accent-emerald-600" />
+                        <div>
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">{language === 'ar' ? 'خطة مرنة (موصى بها)' : 'Flexible plan (Recommended)'}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{language === 'ar' ? 'اختر عدد الصفحات يومياً' : 'Choose your daily pages'}</div>
+                        </div>
+                      </label>
+                      <label className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer transition-colors ${planMode === 'canonical90' ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'}`}>
+                        <input type="radio" name="planMode" value="canonical90" checked={planMode === 'canonical90'} onChange={() => setPlanMode('canonical90')} className="mt-0.5 accent-emerald-600" />
+                        <div>
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">{language === 'ar' ? 'برنامج 90 يوماً الكلاسيكي' : 'Classic 90-day programme'}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{language === 'ar' ? 'جدول الثبات الأصلي' : 'The original THABĀT schedule'}</div>
+                        </div>
+                      </label>
+                    </div>
+                    {planMode === 'custom_pages' && (
+                      <div className="space-y-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">{language === 'ar' ? 'كم صفحة تقرأ يومياً؟' : 'How many pages will you read daily?'}</label>
+                        <div className="flex items-center gap-3">
+                          <input type="number" min="1" max="60" value={dailyPages} onChange={(e) => setDailyPages(e.target.value)} className="w-28 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                          <span className="text-xs text-slate-500 dark:text-slate-400">{language === 'ar' ? 'صفحة / يوم' : 'pages / day'}</span>
+                        </div>
+                        <div className={`text-[11px] rounded-lg px-3 py-2 ${normalizedDailyPages ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800'}`}>
+                          {normalizedDailyPages
+                            ? (language === 'ar' ? `المصحف 604 صفحات. بمعدل ${normalizedDailyPages} صفحة يومياً ستختم في ${customTotalDays} يوماً.` : `The Qur'an is 604 pages. At ${normalizedDailyPages} page${normalizedDailyPages === 1 ? '' : 's'} per day, you will complete it in ${customTotalDays} day${customTotalDays === 1 ? '' : 's'}.`)
+                            : (language === 'ar' ? 'أدخل رقماً بين 1 و60.' : 'Enter a number between 1 and 60.')}
+                        </div>
+                      </div>
+                    )}
+                    {planMode === 'canonical90' && (
+                      <div className="text-[11px] rounded-lg px-3 py-2 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        {language === 'ar' ? 'الخطة الكلاسيكية: 90 يوماً، 180 جلسة، 18 ختمة كاملة — حسب جدول ثبات الأصلي.' : 'Classic plan: 90 days, 180 sessions, 18 complete Qur’an completions — the original THABĀT schedule.'}
+                      </div>
+                    )}
                   </div>
                 )}
 

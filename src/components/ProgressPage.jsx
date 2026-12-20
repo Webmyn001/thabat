@@ -18,7 +18,7 @@ export default function ProgressPage({ setActiveTab }) {
   const { t, language, isRtl } = useLanguage();
   const { metrics } = useProgram();
 
-  const phase1Target = 30;
+  const phase1Target = 30; // canonical only; custom plans use overall metrics
   const phase1Pct = Math.round(((metrics.phase1SessionsCompleted || 0) / phase1Target) * 100);
 
   const phase2Target = 30;

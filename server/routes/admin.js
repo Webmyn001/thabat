@@ -1,7 +1,14 @@
 import express from 'express';
 import { store } from '../data/store.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
-import { calculateScheduleMetrics, calculateCertificateScore, formatDate, TOTAL_PROGRAM_SESSIONS } from '../../src/utils/scheduleEngine.js';
+import {
+  calculateScheduleMetrics,
+  calculateCertificateScore,
+  formatDate,
+  getPlanConfig,
+  getProgramMeta,
+  describePlan,
+} from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
 
@@ -22,11 +29,12 @@ router.get('/overview', (req, res) => {
 
     users.forEach(u => {
       const enrolment = enrolments.find(e => e.userId === u.id);
+      const plan = getPlanConfig(enrolment || {});
       const userLogs = sessionLogs.filter(s => s.userId === u.id);
       const map = {};
       userLogs.forEach(s => { map[s.sessionId] = { isCompleted: true, completedDate: s.completedDate }; });
-      const m = calculateScheduleMetrics(enrolment?.startDate, map, formatDate(new Date()));
-      
+      const m = calculateScheduleMetrics(enrolment?.startDate, map, formatDate(new Date()), plan);
+
       if (m.isAllCompleted) {
         completedParticipants++;
       } else if (m.totalSessionsCompleted > 0) {
@@ -47,6 +55,7 @@ router.get('/overview', (req, res) => {
       certificateDownloads: totalCertDownloads
     });
   } catch (err) {
+    console.error("Admin overview error:", err);
     res.status(500).json({ error: "Failed to compile admin overview." });
   }
 });
@@ -61,19 +70,21 @@ router.get('/participants', (req, res) => {
 
     if (search && search.trim()) {
       const q = search.trim().toLowerCase();
-      users = users.filter(u => 
-        u.fullName.toLowerCase().includes(q) || 
-        u.email.toLowerCase().includes(q) || 
+      users = users.filter(u =>
+        u.fullName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
         (u.phone && u.phone.includes(q))
       );
     }
 
     const participantsData = users.map(u => {
       const enrolment = enrolments.find(e => e.userId === u.id);
+      const plan = getPlanConfig(enrolment || {});
+      const meta = getProgramMeta(plan);
       const userLogs = sessionLogs.filter(s => s.userId === u.id);
       const map = {};
       userLogs.forEach(s => { map[s.sessionId] = { isCompleted: true, completedDate: s.completedDate }; });
-      const m = calculateScheduleMetrics(enrolment?.startDate, map, formatDate(new Date()));
+      const m = calculateScheduleMetrics(enrolment?.startDate, map, formatDate(new Date()), plan);
 
       return {
         id: u.id,
@@ -83,10 +94,15 @@ router.get('/participants', (req, res) => {
         preferredLanguage: u.preferredLanguage,
         createdAt: u.createdAt,
         startDate: enrolment?.startDate || "",
+        planType: plan.planType,
+        dailyPages: plan.dailyPages,
+        totalDays: meta.totalDays,
+        planDescriptionEn: describePlan(plan, 'en'),
+        planDescriptionAr: describePlan(plan, 'ar'),
         currentProgramDay: m.activeDay ? m.activeDay.dayNumber : 1,
         currentPhase: m.activeDay ? m.activeDay.phase : 1,
         totalSessionsCompleted: m.totalSessionsCompleted,
-        totalSessionsTarget: TOTAL_PROGRAM_SESSIONS,
+        totalSessionsTarget: meta.totalSessions,
         overallPercentage: m.overallPercentage,
         missedDaysCount: m.missedDaysCount,
         currentStreak: m.currentStreak,
@@ -97,6 +113,7 @@ router.get('/participants', (req, res) => {
 
     res.json({ participants: participantsData });
   } catch (err) {
+    console.error("Admin participants error:", err);
     res.status(500).json({ error: "Failed to load participants." });
   }
 });
@@ -108,6 +125,8 @@ router.get('/participants/:id', (req, res) => {
     if (!user) return res.status(404).json({ error: "Participant not found." });
 
     const enrolment = store.findOne('enrolments', e => e.userId === user.id);
+    const plan = getPlanConfig(enrolment || {});
+    const meta = getProgramMeta(plan);
     const sessionLogs = store.find('sessionLogs', s => s.userId === user.id);
     const certificate = store.findOne('certificates', c => c.userId === user.id);
 
@@ -116,24 +135,24 @@ router.get('/participants/:id', (req, res) => {
       map[s.sessionId] = { isCompleted: s.isCompleted, completedAt: s.completedAt, completedDate: s.completedDate };
     });
 
-    const metrics = calculateScheduleMetrics(enrolment?.startDate, map, formatDate(new Date()));
+    const metrics = calculateScheduleMetrics(enrolment?.startDate, map, formatDate(new Date()), plan);
     const { passwordHash: _, ...safeUser } = user;
 
     res.json({
       user: safeUser,
-      enrolment,
+      enrolment: enrolment ? { ...enrolment, ...plan, totalDays: meta.totalDays } : null,
+      plan: { ...plan, totalDays: meta.totalDays, totalSessions: meta.totalSessions },
       metrics,
       sessions: map,
       certificate: certificate || null
     });
   } catch (err) {
+    console.error("Admin participant detail error:", err);
     res.status(500).json({ error: "Failed to fetch participant details." });
   }
 });
 
 // DELETE /api/admin/participants/:id
-// Permanently removes a participant and all associated progress records.
-// The UI must present an explicit Yes/No confirmation before calling this.
 router.delete('/participants/:id', (req, res) => {
   try {
     const user = store.findOne('users', u => u.id === req.params.id);
@@ -149,7 +168,6 @@ router.delete('/participants/:id', (req, res) => {
 
     const deletedEmail = user.email;
 
-    // Cascade delete: progress, logs, certificates, and outstanding OTP codes.
     store.delete('enrolments', e => e.userId === user.id);
     store.delete('sessionLogs', s => s.userId === user.id);
     store.delete('certificates', c => c.userId === user.id);
@@ -173,13 +191,16 @@ router.delete('/participants/:id', (req, res) => {
 });
 
 // GET /api/admin/certificate-preview
-// Administrators can preview the certificate template from day one. This is
-// generated on the fly and is never stored in the certificate registry.
 router.get('/certificate-preview', (req, res) => {
   try {
     const settings = store.getSettings();
     const admin = store.findOne('users', u => u.id === req.user.id);
-    const scoreInfo = calculateCertificateScore(TOTAL_PROGRAM_SESSIONS, 0);
+
+    // Preview uses a sample 90-day canonical plan by default. Real certificates
+    // reflect the participant's actual plan/duration.
+    const samplePlan = { planType: 'canonical90', dailyPages: null, totalDays: 90 };
+    const sampleMeta = getProgramMeta(samplePlan);
+    const scoreInfo = calculateCertificateScore(sampleMeta.totalSessions, 0, sampleMeta.totalSessions, sampleMeta.totalDays);
 
     const adminEnrolment = store.findOne('enrolments', e => e.userId === req.user.id);
     const today = formatDate(new Date());
@@ -194,11 +215,17 @@ router.get('/certificate-preview', (req, res) => {
       issueDate: today,
       startDate: previewStartDate,
       completionDate: today,
-      totalSessionsCompleted: TOTAL_PROGRAM_SESSIONS,
+      totalSessionsCompleted: sampleMeta.totalSessions,
+      totalSessionsTarget: sampleMeta.totalSessions,
       missedDaysCount: 0,
       scorePercent: scoreInfo.scorePercent,
       gradeTitleEn: scoreInfo.gradeTitleEn,
       gradeTitleAr: scoreInfo.gradeTitleAr,
+      planType: samplePlan.planType,
+      dailyPages: samplePlan.dailyPages,
+      totalDays: samplePlan.totalDays,
+      planDescriptionEn: describePlan(samplePlan, 'en'),
+      planDescriptionAr: describePlan(samplePlan, 'ar'),
       directorNameEn: settings.directorNameEn,
       directorNameAr: settings.directorNameAr,
       signatureTitleEn: settings.signatureTitleEn,

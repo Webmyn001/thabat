@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { store } from '../data/store.js';
 import { JWT_SECRET, authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { sendVerificationOtpEmail, sendPasswordResetOtpEmail } from '../utils/emailService.js';
+import { getPlanConfig, normalizeDailyPages } from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
 
@@ -110,7 +111,7 @@ function consumeAllOtps(email, purpose) {
 // A 6-digit OTP is sent to their email to verify identity. No password is used.
 router.post('/register', async (req, res) => {
   try {
-    const { fullName, email, phone, hifzDeclarationAccepted, preferredLanguage, startDate } = req.body;
+    const { fullName, email, phone, hifzDeclarationAccepted, preferredLanguage, startDate, planType, dailyPages } = req.body;
 
     if (!fullName || !email) {
       return res.status(400).json({ error: "Full Name and Email are required." });
@@ -132,6 +133,19 @@ router.post('/register', async (req, res) => {
           error: "The programme start date cannot be earlier than today."
         });
       }
+    }
+
+    // Resolve reading plan. Default is the classic 90-day programme unless the
+    // participant explicitly chooses a custom daily-pages plan.
+    let resolvedPlan = { planType: 'canonical90', dailyPages: null, totalDays: 90 };
+    if (planType === 'custom_pages' || (dailyPages !== undefined && dailyPages !== null && dailyPages !== '')) {
+      const normalizedPages = normalizeDailyPages(dailyPages);
+      if (!normalizedPages) {
+        return res.status(400).json({
+          error: "Please choose a valid daily page target between 1 and 60 pages."
+        });
+      }
+      resolvedPlan = getPlanConfig({ planType: 'custom_pages', dailyPages: normalizedPages });
     }
 
     const cleanEmail = email.trim().toLowerCase();
@@ -183,6 +197,9 @@ router.post('/register', async (req, res) => {
       store.insert('enrolments', {
         userId: user.id,
         startDate: effectiveStartDate,
+        planType: resolvedPlan.planType,
+        dailyPages: resolvedPlan.dailyPages,
+        totalDays: resolvedPlan.totalDays,
         currentProgramDay: 1,
         currentPhase: 1,
         isCompleted: false,
@@ -195,6 +212,23 @@ router.post('/register', async (req, res) => {
         phone: phone ? phone.trim() : user.phone,
         preferredLanguage: preferredLanguage === 'ar' ? 'ar' : 'en'
       });
+      // Allow plan selection while account is still unverified (pre-first-use).
+      const pendingEnrolment = store.findOne('enrolments', e => e.userId === user.id);
+      if (pendingEnrolment && !user.isEmailVerified) {
+        store.update('enrolments', e => e.userId === user.id, {
+          startDate: startDate || pendingEnrolment.startDate,
+          planType: resolvedPlan.planType,
+          dailyPages: resolvedPlan.dailyPages,
+          totalDays: resolvedPlan.totalDays,
+        });
+      } else if (pendingEnrolment && !pendingEnrolment.planType) {
+        // Backfill legacy enrolments.
+        store.update('enrolments', e => e.userId === user.id, {
+          planType: 'canonical90',
+          dailyPages: null,
+          totalDays: 90,
+        });
+      }
     }
 
     // Generate 6-digit OTP code
