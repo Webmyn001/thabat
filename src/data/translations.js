@@ -170,7 +170,7 @@ export const TRANSLATIONS = {
     // Certificate
     certTitle: "Certificate of Programme Completion",
     certIneligibleTitle: "Certificate Locked",
-    certIneligibleDesc: "To unlock your official Thabāt Certificate of Completion, you must finish all 90 programme days (180 total sessions).",
+    certIneligibleDesc: "To unlock your official Thabāt Certificate of Completion, you must finish all days and required sessions in your registered reading plan.",
     sessionsLeft: "sessions remaining",
     certScore: "Consistency Score",
     certGrade: "Graduation Honour",
@@ -383,7 +383,7 @@ export const TRANSLATIONS = {
     // Certificate
     certTitle: "شهادة إتمام برنامج مراجعة القرآن الكريم",
     certIneligibleTitle: "الشهادة غير متاحة حالياً",
-    certIneligibleDesc: "للحصول على شهادة ثبات المعتمدة، يجب إتمام كافة أيام البرنامج الـ 90 (180 ورداً كاملاً).",
+    certIneligibleDesc: "للحصول على شهادة ثبات المعتمدة، يجب إتمام كافة أيام خطتك القرائية والجلسات المطلوبة فيها.",
     sessionsLeft: "أوراد متبقية للإتمام",
     certScore: "معدل الانتظام والمواظبة",
     certGrade: "التقدير العام",

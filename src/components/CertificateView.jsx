@@ -145,8 +145,8 @@ export default function CertificateView() {
           <span>
             <strong>{language === 'ar' ? 'معاينة المشرف:' : 'Administrator Preview:'}</strong>{' '}
             {language === 'ar'
-              ? 'هذه معاينة لقالب الشهادة الرسمي متاحة للمشرفين فقط من اليوم الأول. الشهادة الحقيقية للمشاركين تظل مقفلة حتى إتمام جميع الأوراد الـ 180.'
-              : 'This is a preview of the official certificate template, available to administrators only from Day 1. Real participant certificates remain locked until all 180 sessions are completed.'}
+              ? `هذه معاينة لقالب الشهادة الرسمي متاحة للمشرفين فقط من اليوم الأول. الشهادة الحقيقية للمشاركين تظل مقفلة حتى إتمام جميع الجلسات المطلوبة (${metrics.totalSessionsTarget || 180}).`
+              : `This is a preview of the official certificate template, available to administrators only from Day 1. Real participant certificates remain locked until all required sessions are completed (${metrics.totalSessionsTarget || 180}).`}
           </span>
         </div>
       )}
@@ -163,7 +163,9 @@ export default function CertificateView() {
               {t('certIneligibleTitle')}
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg mx-auto">
-              {t('certIneligibleDesc')}
+              {language === 'ar'
+                ? `لإتمام شهادة ثبات، أكمل جميع أيام خطتك (${metrics.totalDays || 90} يوماً) وجميع الجلسات المطلوبة (${metrics.totalSessionsTarget || 180} جلسة).`
+                : `To unlock your official Thabāt Certificate, complete your registered plan (${metrics.totalDays || 90} days and ${metrics.totalSessionsTarget || 180} required sessions).`}
             </p>
           </div>
 
@@ -199,8 +201,8 @@ export default function CertificateView() {
 
           <p className="text-xs sm:text-sm text-emerald-800 dark:text-emerald-200 leading-relaxed">
             {language === 'ar'
-              ? `لقد أتممت كافة أوراد البرنامج الـ 180 كاملاً بنسبة إنجاز 100%، وأتممت ثماني عشرة ختمة كاملة للقرآن الكريم. معدل التزامك المحتسب: ${eligibilityData?.scorePercent || 100}% (${eligibilityData?.gradeTitleAr || 'ممتاز'}).`
-              : `You have completed all 180 sessions with 100% completion and eighteen full readings of the Qur'an. Consistency score: ${eligibilityData?.scorePercent || 100}% (${eligibilityData?.gradeTitleEn || 'Distinction'}).`}
+              ? `لقد أتممت خطة القراءة كاملة (${metrics.totalSessionsCompleted} / ${metrics.totalSessionsTarget || 180} جلسة) بنسبة إنجاز 100%. معدل التزامك المحتسب: ${eligibilityData?.scorePercent || 100}% (${eligibilityData?.gradeTitleAr || 'ممتاز'}).`
+              : `You completed your reading plan in full (${metrics.totalSessionsCompleted} / ${metrics.totalSessionsTarget || 180} sessions) with 100% completion. Consistency score: ${eligibilityData?.scorePercent || 100}% (${eligibilityData?.gradeTitleEn || 'Distinction'}).`}
           </p>
 
           <button
@@ -256,11 +258,11 @@ export default function CertificateView() {
               <p className="text-xs sm:text-base print:text-sm text-slate-700 max-w-2xl mx-auto leading-relaxed pt-2 print:pt-1">
                 {certLanguage === 'ar' ? (
                   <span>
-                    قد أتمّ بنجاح ومواظبة تامة برنامج «ثبات» لمراجعة القرآن الكريم كاملاً في <strong>90 يوماً</strong>، مستكملاً <strong>180 ورداً قرآنيّاً</strong> عبر مراحله الخمس، ومختتماً بإتمام <strong>ثماني عشرة ختمة كاملة</strong> لكتاب الله تعالى، ترسيخاً للحفظ وتثبيتاً للآيات في الصدور.
+                    قد أتمّ بنجاح ومواظبة تامة برنامج «ثبات» لقراءة ومراجعة القرآن الكريم كاملاً في <strong>{certificate?.totalDays || metrics.totalDays || 90} يوماً</strong>، مستكملاً <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 180} ورداً</strong> وفق الخطة المقررة، ساعياً إلى ترسيخ الحفظ وتثبيت الآيات في الصدور.
                   </span>
                 ) : (
                   <span>
-                    has diligently and consistently completed the <strong>90-Day Thabāt Qur'an Revision Programme</strong>, successfully completing all <strong>180 required sessions</strong> across its five phases and culminating in <strong>eighteen complete readings of the Noble Qur'an</strong> to firmly anchor the memorisation.
+                    has diligently and consistently completed the <strong>Thabāt Qur'an Reading Programme</strong> over <strong>{certificate?.totalDays || metrics.totalDays || 90} days</strong>, successfully completing <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 180} required sessions</strong> according to the registered plan, striving to anchor the Noble Qur'an firmly in the heart.
                   </span>
                 )}
               </p>

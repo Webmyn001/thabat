@@ -270,7 +270,7 @@ router.post('/login', async (req, res) => {
 
     if (!user) {
       return res.status(404).json({
-        error: "No participant account found with this email. Please register to begin your 90-day journey."
+        error: "No participant account found with this email. Please register to begin your Qur'an reading plan."
       });
     }
 

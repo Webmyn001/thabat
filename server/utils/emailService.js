@@ -135,8 +135,8 @@ export async function sendVerificationOtpEmail({ toEmail, fullName, otpCode, lan
                       ? 'استخدم رمز التحقق التالي لإعادة تعيين كلمة مرور حساب الإدارة الخاص بك. لا تشارك هذا الرمز مع أي شخص:'
                       : 'Use the following 6-digit code to reset your administrator account password. Do not share this code with anyone:')
                   : (isAr
-                      ? 'أدخل رمز التحقق التالي لتأكيد بريدك الإلكتروني والبدء في برنامج المراجعة وتثبيت الحفظ (18 ختمة كاملة عبر 180 ورداً):'
-                      : 'Enter the following 6-digit verification code to confirm your email and access your 90-day Qur’an revision trajectory (18 full Khatmahs across 180 sessions):')}
+                      ? 'أدخل رمز التحقق التالي لتأكيد بريدك الإلكتروني والبدء في خطتك لقراءة القرآن الكريم وحفظه:'
+                      : 'Enter the following 6-digit verification code to confirm your email and access your Qur’an reading and revision plan:')}
               </p>
 
               <!-- OTP Display Box -->

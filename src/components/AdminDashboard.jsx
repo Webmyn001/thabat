@@ -350,8 +350,8 @@ export default function AdminDashboard({ setActiveTab }) {
               </h3>
               <p className="text-xs text-amber-800/80 dark:text-amber-200/80 leading-relaxed">
                 {language === 'ar'
-                  ? 'يمكنك معاينة قالب الشهادة الرسمي من اليوم الأول لمعرفة كيف سيبدو. هذه المعاينة متاحة للمشرفين فقط، ولا تفتح الشهادة الحقيقية للمشاركين قبل إتمام جميع الأوراد الـ 180.'
-                  : 'Preview the official certificate template from Day 1 to see exactly how it looks. This preview is restricted to administrators and does not unlock real certificates for participants before all 180 sessions are complete.'}
+                  ? 'يمكنك معاينة قالب الشهادة الرسمي من اليوم الأول لمعرفة كيف سيبدو. هذه المعاينة متاحة للمشرفين فقط، ولا تفتح الشهادة الحقيقية للمشاركين قبل إتمام جميع الجلسات المطلوبة في خطتهم.'
+                  : 'Preview the official certificate template from Day 1 to see exactly how it looks. This preview is restricted to administrators and does not unlock real certificates for participants before all required sessions in their registered plan are complete.'}
               </p>
               <div className="pt-1">
                 <button

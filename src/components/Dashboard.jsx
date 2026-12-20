@@ -56,17 +56,23 @@ export default function Dashboard({ setActiveTab }) {
   // Default to the earliest unfinished day, but if that day is still in the
   // future, show today's scheduled day instead so we never present a locked
   // next-day task as the active card.
-  const todayProgramDayNumber = Math.min(totalDays || 90, Math.max(1, diffDays(startDate, currentDateStr) + 1));
+  const safeProgramDays = programDays?.length ? programDays : [];
+  const planDayCount = safeProgramDays.length || totalDays || 90;
+  const todayProgramDayNumber = Math.min(planDayCount, Math.max(1, diffDays(startDate, currentDateStr) + 1));
   const defaultDayNumber = isDayUnlocked(activeDay?.dayNumber || 1)
     ? (activeDay?.dayNumber || 1)
     : todayProgramDayNumber;
   const currentDayIndex = defaultDayNumber - 1;
-  const targetIndex = Math.max(0, Math.min(89, currentDayIndex + viewedDayOffset));
-  const displayedDay = CANONICAL_PROGRAM[targetIndex] || activeDay;
+  const targetIndex = Math.max(0, Math.min(planDayCount - 1, currentDayIndex + viewedDayOffset));
+  const displayedDay = safeProgramDays[targetIndex] || activeDay || safeProgramDays[0] || {
+    dayNumber: 1,
+    sessions: [],
+    assignedJuz: []
+  };
 
   const isLookingAtFutureOrPast = viewedDayOffset !== 0;
-  const isFutureDay = !isDayUnlocked(displayedDay.dayNumber);
-  const nextDayUnlocked = displayedDay.dayNumber < 90 && isDayUnlocked(displayedDay.dayNumber + 1);
+  const isFutureDay = !isDayUnlocked(displayedDay?.dayNumber || 1);
+  const nextDayUnlocked = displayedDay?.dayNumber < planDayCount && isDayUnlocked(displayedDay.dayNumber + 1);
   const displayedDayDate = getDayScheduledDate(displayedDay.dayNumber);
 
   // Session status helpers for displayed day
@@ -140,7 +146,7 @@ export default function Dashboard({ setActiveTab }) {
             <p className="mt-2 text-emerald-100/90 text-xs sm:text-base max-w-2xl font-light leading-relaxed">
               {t('todayIs')} <strong className="font-semibold text-white">{formatDisplayDate(currentDateStr, language)}</strong>. 
               {metrics.isAllCompleted ? (
-                <span className="font-bold text-emerald-300"> {language === 'ar' ? "مبارك! لقد أتممت كافة أيام برنامج ثبات الـ 90 بنجاح." : "Ma sha Allah! You have completed all 90 days of the Thabāt programme!"}</span>
+                <span className="font-bold text-emerald-300"> {language === 'ar' ? `مبارك! لقد أتممت خطة القراءة كاملة (${planDayCount} يوماً) بنجاح.` : `Ma sha Allah! You have completed your full reading plan (${planDayCount} days)!`}</span>
               ) : (
                 <span> {language === 'ar' ? "اجعل نيتك خالصة، واعلم أن كل آية تكررها اليوم بصبر تثبت في صدرك كالجبل الراسخ." : "Keep your intention sincere. Every verse repeated with steadfast Tikrar anchors your Hifz like a steady mountain."}</span>
               )}
@@ -171,10 +177,10 @@ export default function Dashboard({ setActiveTab }) {
           </div>
         </div>
 
-        {/* 90-Day Miniature Progress Bar */}
+        {/* Reading Plan Miniature Progress Bar */}
         <div className="mt-6 pt-5 border-t border-emerald-700/50">
           <div className="flex items-center justify-between text-xs text-emerald-200 mb-2">
-            <span><strong>{metrics.fullyCompletedDays} {t('of')} 90 {t('daysCompleted')}</strong></span>
+            <span><strong>{metrics.fullyCompletedDays} {t('of')} {planDayCount} {t('daysCompleted')}</strong></span>
             <span>{metrics.overallPercentage}%</span>
           </div>
           <div className="w-full bg-emerald-950/60 rounded-full h-2.5 overflow-hidden p-0.5 border border-emerald-700/40">
@@ -186,26 +192,40 @@ export default function Dashboard({ setActiveTab }) {
         </div>
       </div>
 
-      {/* 1.5 18x Qur'an Khatmah Completion Milestone Banner */}
+      {/* Milestone banner: canonical 18 khatmahs, custom plan 1 Qur'an completion */}
       <div className="bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-teal-500/10 dark:from-amber-950/30 dark:via-emerald-950/30 dark:to-teal-950/30 rounded-3xl p-5 border-2 border-amber-300/40 dark:border-amber-700/40 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-xl shadow-md shrink-0">
-            18×
+            {plan?.planType === 'custom_pages' ? '1×' : '18×'}
           </div>
           <div>
             <div className="text-sm font-bold text-slate-900 dark:text-emerald-100 flex items-center gap-2">
-              <span>{language === 'ar' ? 'إجمالي ختمات القرآن الكريم في البرنامج: 18 ختمة كاملة' : 'Total Qur\'an Completions in 90 Days: 18 Complete Khatmahs'}</span>
-              <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 text-[11px] font-bold">18 ختمة</span>
+              {plan?.planType === 'custom_pages' ? (
+                <span>{language === 'ar'
+                  ? `ختمة كاملة للقرآن في ${planDayCount} يوماً بمعدل ${plan?.dailyPages || 0} صفحة يومياً`
+                  : `One complete Qur'an reading in ${planDayCount} days at ${plan?.dailyPages || 0} pages/day`}</span>
+              ) : (
+                <span>{language === 'ar' ? 'إجمالي ختمات القرآن الكريم في البرنامج: 18 ختمة كاملة' : 'Total Qur\'an Completions in 90 Days: 18 Complete Khatmahs'}</span>
+              )}
+              <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
+                {plan?.planType === 'custom_pages' ? '604 pages' : '18 ختمة'}
+              </span>
             </div>
             <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              {language === 'ar' 
-                ? 'المراحل 1–4: 12 ختمة تامة (3 أجزاء صباحاً وتكرارها مساءً) • المرحلة 5: 6 ختمات (5 أجزاء قراءة + جزء عن ظهر قلب غيباً)'
-                : 'Phases 1–4: 12 Full Khatmahs (3 Juz morning + 3 Juz evening Tikrar) • Phase 5: 6 Khatmahs (5 reading + 1 offhand from pure memory)'}
+              {plan?.planType === 'custom_pages'
+                ? (language === 'ar'
+                  ? 'تُوزّع صفحات المصحف الـ 604 بالتساوي على أيام خطتك، وتُعرض الصفحات المخصصة لكل يوم في قارئ المصحف أدناه.'
+                  : 'The 604 pages of the Mushaf are distributed evenly across your plan days; each day’s assigned pages are shown in the reader below.')
+                : (language === 'ar'
+                  ? 'المراحل 1–4: 12 ختمة تامة (3 أجزاء صباحاً وتكرارها مساءً) • المرحلة 5: 6 ختمات (5 أجزاء قراءة + جزء عن ظهر قلب غيباً)'
+                  : 'Phases 1–4: 12 Full Khatmahs (3 Juz morning + 3 Juz evening Tikrar) • Phase 5: 6 Khatmahs (5 reading + 1 offhand from pure memory)')}
             </div>
           </div>
         </div>
         <div className="px-4 py-2 rounded-xl bg-amber-500/20 dark:bg-amber-500/30 border border-amber-400/30 text-amber-900 dark:text-amber-200 font-arabic font-bold text-xs tracking-wide shrink-0">
-          ختم القرآن 18 مرة كاملاً
+          {plan?.planType === 'custom_pages'
+            ? (language === 'ar' ? 'ختمة واحدة كاملة' : '1 complete Khatmah')
+            : 'ختم القرآن 18 مرة كاملاً'}
         </div>
       </div>
 
@@ -253,7 +273,7 @@ export default function Dashboard({ setActiveTab }) {
           {/* Reference Citation */}
           <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] font-semibold text-emerald-800 dark:text-emerald-400 flex items-center justify-between">
             <span>{t('source')}: {dailyInspiration.sourceReference}</span>
-            <span className="text-slate-400 text-[10px] font-normal hidden sm:inline">180 Verified Library</span>
+            <span className="text-slate-400 text-[10px] font-normal hidden sm:inline">Verified Library</span>
           </div>
         </section>
       )}
@@ -304,7 +324,7 @@ export default function Dashboard({ setActiveTab }) {
             )}
 
             <button
-              onClick={() => setViewedDayOffset(prev => Math.min(89 - currentDayIndex, prev + 1))}
+              onClick={() => setViewedDayOffset(prev => Math.min(planDayCount - 1 - currentDayIndex, prev + 1))}
               disabled={!nextDayUnlocked}
               title={nextDayUnlocked
                 ? "Next Day"
@@ -725,10 +745,14 @@ export default function Dashboard({ setActiveTab }) {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {language === 'ar' ? "خارطة الـ 90 يوماً" : "90-Day Revision Map"}
+              {plan?.planType === 'custom_pages'
+                ? (language === 'ar' ? `خارطة خطة القراءة (${planDayCount} يوماً)` : `Reading Plan Map (${planDayCount} days)`)
+                : (language === 'ar' ? "خارطة الـ 90 يوماً" : "90-Day Revision Map")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {language === 'ar' ? "انقر على أي يوم لاستعراض مقداره القرآني وأوائل آياته." : "Click any day to view its assigned Juz and opening verses."}
+              {language === 'ar'
+                ? "انقر على أي يوم لاستعراض ورده القرآني وأوائل آياته."
+                : "Click any day to view its assigned reading and opening verses."}
             </p>
           </div>
           <button
@@ -741,7 +765,7 @@ export default function Dashboard({ setActiveTab }) {
         </div>
 
         <div className="grid grid-cols-10 sm:grid-cols-15 md:grid-cols-18 gap-1.5 sm:gap-2">
-          {CANONICAL_PROGRAM.map((day) => {
+          {safeProgramDays.map((day) => {
             const isDayFinished = day.sessions.every(sess => !!sessions[sess.id]?.isCompleted);
             const isDayPartial = !isDayFinished && day.sessions.some(sess => !!sessions[sess.id]?.isCompleted);
             const isLocked = !isDayUnlocked(day.dayNumber);

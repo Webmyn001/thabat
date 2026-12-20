@@ -16,7 +16,10 @@ import { QURAN_JUZ } from '../data/quranData.js';
 
 export default function ProgressPage({ setActiveTab }) {
   const { t, language, isRtl } = useLanguage();
-  const { metrics } = useProgram();
+  const { metrics, plan } = useProgram();
+  const isCustomPlan = plan?.planType === 'custom_pages';
+  const totalDays = metrics.totalDays || plan?.totalDays || 90;
+  const totalSessionsTarget = metrics.totalSessionsTarget || (isCustomPlan ? (plan?.totalDays || 90) : 180);
 
   const phase1Target = 30; // canonical only; custom plans use overall metrics
   const phase1Pct = Math.round(((metrics.phase1SessionsCompleted || 0) / phase1Target) * 100);
@@ -49,8 +52,12 @@ export default function ProgressPage({ setActiveTab }) {
             </h1>
             <p className="mt-1 text-emerald-100/80 text-xs sm:text-sm max-w-xl font-light">
               {language === 'ar'
-                ? "متابعة دقيقة لمسار الـ 90 يوماً عبر المراحل الخمس (18 ختمة كاملة - 180 ورداً)، ومعدل تكرار أجزاء القرآن الكريم الـ 30."
-                : "Tracking your 90-day trajectory across all five phases (18 full Khatmahs - 180 sessions), streaks, and individual Juz revision frequencies."}
+                ? isCustomPlan
+                  ? `متابعة خطتك لقراءة المصحف كاملاً في ${totalDays} يوماً بمعدل ${plan?.dailyPages || 0} صفحة يومياً، مع تتبع الأيام والجلسات والالتزام.`
+                  : "متابعة دقيقة لمسار الـ 90 يوماً عبر المراحل الخمس (18 ختمة كاملة - 180 ورداً)، ومعدل تكرار أجزاء القرآن الكريم الـ 30."
+                : isCustomPlan
+                  ? `Tracking your plan to complete the Mushaf in ${totalDays} days at ${plan?.dailyPages || 0} pages per day, with day, session, and streak metrics.`
+                  : "Tracking your 90-day trajectory across all five phases (18 full Khatmahs - 180 sessions), streaks, and individual Juz revision frequencies."}
             </p>
           </div>
 
@@ -81,7 +88,7 @@ export default function ProgressPage({ setActiveTab }) {
             </div>
             <div>
               <div className="text-xs uppercase tracking-wider text-emerald-200 font-bold">{t('descriptor')}</div>
-              <div className="text-xl font-extrabold text-white">{metrics.totalSessionsCompleted} / {metrics.totalSessionsTarget || 180}</div>
+              <div className="text-xl font-extrabold text-white">{metrics.totalSessionsCompleted} / {totalSessionsTarget}</div>
               <div className="text-[11px] text-emerald-300 font-medium">{t('sessionsCompleted')}</div>
             </div>
           </div>
@@ -93,14 +100,14 @@ export default function ProgressPage({ setActiveTab }) {
         
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">{t('sessionsCompleted')}</div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">{metrics.totalSessionsCompleted} <span className="text-xs text-slate-400">/ {metrics.totalSessionsTarget || 180}</span></div>
+          <div className="text-2xl font-black text-slate-900 dark:text-white">{metrics.totalSessionsCompleted} <span className="text-xs text-slate-400">/ {totalSessionsTarget}</span></div>
           <div className="text-[11px] text-emerald-600 mt-1 font-medium">{metrics.overallPercentage}%</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">{t('daysCompleted')}</div>
-          <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400">{metrics.fullyCompletedDays} <span className="text-xs text-slate-400">/ 90</span></div>
-          <div className="text-[11px] text-slate-500 mt-1 font-medium">{Math.round((metrics.fullyCompletedDays / 90) * 100)}%</div>
+          <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400">{metrics.fullyCompletedDays} <span className="text-xs text-slate-400">/ {totalDays}</span></div>
+          <div className="text-[11px] text-slate-500 mt-1 font-medium">{Math.round((metrics.fullyCompletedDays / Math.max(1, totalDays)) * 100)}%</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -130,13 +137,14 @@ export default function ProgressPage({ setActiveTab }) {
 
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Remaining Days</div>
-          <div className="text-2xl font-black text-teal-700 dark:text-teal-400">{Math.max(0, 90 - metrics.fullyCompletedDays)}</div>
+          <div className="text-2xl font-black text-teal-700 dark:text-teal-400">{Math.max(0, totalDays - metrics.fullyCompletedDays)}</div>
           <div className="text-[11px] text-slate-500 mt-1 font-medium">To graduation</div>
         </div>
 
       </div>
 
-      {/* 5-Phase Comparison Cards */}
+      {/* 5-Phase Comparison Cards (canonical plan only) */}
+      {!isCustomPlan ? (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         
         {/* Phase 1 */}
@@ -245,6 +253,29 @@ export default function ProgressPage({ setActiveTab }) {
         </div>
 
       </div>
+      ) : (
+        <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              {language === 'ar' ? 'خطة القراءة اليومية' : 'Daily Reading Plan'}
+            </h3>
+          </div>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            {language === 'ar'
+              ? `تقرأ ${plan?.dailyPages || 0} صفحة يومياً من المصحف العثماني، وتُوزّع الـ 604 صفحة على ${totalDays} يوماً. افتح «لوحة التحكم» لقراءة صفحات اليوم وتسجيل إتمامها.`
+              : `You read ${plan?.dailyPages || 0} Uthmani Mushaf pages each day, distributing all 604 pages across ${totalDays} days. Open the Dashboard to read today’s pages and mark them complete.`}
+          </p>
+          <div className="flex flex-wrap gap-3 text-xs font-semibold">
+            <span className="px-3 py-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+              {language === 'ar' ? `اليوم ${metrics.fullyCompletedDays} / ${totalDays}` : `Day ${metrics.fullyCompletedDays} / ${totalDays}`}
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">
+              {language === 'ar' ? `${metrics.totalSessionsCompleted} / ${totalSessionsTarget} جلسة` : `${metrics.totalSessionsCompleted} / ${totalSessionsTarget} sessions`}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* 30-Juz Heatmap Matrix */}
       <section className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
