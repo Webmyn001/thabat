@@ -1,6 +1,6 @@
 # THABĀT | ثبات
 
-> **90-Day Qur'an Revision Programme | برنامج مراجعة القرآن الكريم في 90 يوماً**  
+> **Qur'an Reading Programme | برنامج قراءة القرآن الكريم**
 > *Strengthening Hifz Through Consistency | تثبيت الحفظ بدوام المداومة*  
 > **100% Free Public Service (برنامج مجاني لوجه الله تعالى)**
 
@@ -8,22 +8,19 @@
 
 ## 📖 Overview
 
-**THABĀT (ثبات)** is a public, bilingual (English & Arabic) Qur'an revision platform engineered specifically for Huffadh (memorizers of the Noble Qur'an). It guides participants through a structured, 90-day trajectory encompassing **180 sessions** (morning and evening) culminating in **18 complete readings of the entire Qur'an (18 ختمة كاملة)**.
+**THABĀT (ثبات)** is a public, bilingual (English & Arabic) Qur'an reading platform. Participants choose their own daily pages and Tikrar repetitions; the app builds a personal reading plan, splits each day into a morning and an evening session, and tracks consistency.
 
 ---
 
-## 🗓 The 5-Phase Programme Structure (18 Complete Khatmahs)
+## 🗓 How the Reading Plan Works
 
-| Phase | Days | Daily Morning Session | Daily Evening Session | Total Sessions | Khatmahs Completed |
-|---|---|---|---|---|---|
-| **Phase 1** | Days 1–15 | 3 Juz Muroja'ah (Juz 1–15) | 3 Juz Tikrar (Same 3 Juz) | 30 sessions | 3 Khatmahs of First Half |
-| **Phase 2** | Days 16–30 | 3 Juz Muroja'ah (Juz 16–30) | 3 Juz Tikrar (Same 3 Juz) | 30 sessions | 3 Khatmahs of Second Half → **6 Full Khatmahs** |
-| **Phase 3** | Days 31–45 | 3 Juz Muroja'ah (Juz 1–15) | 3 Juz Tikrar (Same 3 Juz) | 30 sessions | 3 Khatmahs of First Half |
-| **Phase 4** | Days 46–60 | 3 Juz Muroja'ah (Juz 16–30) | 3 Juz Tikrar (Same 3 Juz) | 30 sessions | 3 Khatmahs of Second Half → **12 Cumulative Khatmahs** |
-| **Phase 5** | Days 61–90 | 5 Juz Reading | 1 Juz Offhand (*عن ظهر قلب* from pure memory) | 60 sessions | 6 Additional Khatmahs → **18 Full Khatmahs Total** |
-
-- **Total Program Sessions:** 180 sessions (90 days × 2 sessions/day)
-- **Total Khatmahs:** 18 complete Qur'an completions (ثمانية عشر ختمة كاملة)
+| Step | What you choose | What THABĀT does |
+|---|---|---|
+| **1** | Daily pages (1–60) | Distributes the 604-page Mushaf across your plan days and calculates the duration automatically. |
+| **2** | Morning + evening sessions | Creates two sessions every day from your assigned pages. |
+| **3** | Tikrar repetitions per page (1–20) | Expands each page into repetition steps: 10 pages × 5 repetitions = 50 pagination steps. |
+| **4** | Consistency tracking | Ranks participants by completed sessions ÷ expected sessions to date. |
+| **5** | Completion | Generates a certificate showing your plan summary and consistency score when your registered plan is finished. |
 
 ---
 
@@ -33,8 +30,9 @@ THABĀT uses two clearly separated sign-in experiences.
 
 ### Participants — passwordless email OTP
 - **No passwords required.**
-- Participants identify themselves with **Full Name** and **Email Address**.
+- Participants sign in with **Email Address** only.
 - A secure 6-digit verification code (OTP) is sent to their email to authenticate and verify their identity.
+- Sessions stay signed in on the device until the participant explicitly logs out.
 - Full RTL and Arabic support with solemn Hifz declaration upon registration.
 
 ### Administrators — dedicated portal
@@ -113,7 +111,7 @@ When you are ready to connect to a production MongoDB cluster or local MongoDB i
    ```bash
    npm run migrate:mongo
    ```
-All users, enrolments, session logs, 180 daily inspirations, and certificates will be migrated into MongoDB collections.
+All users, enrolments, session logs, daily inspirations, and certificates will be migrated into MongoDB collections.
 
 ---
 
@@ -122,7 +120,7 @@ All users, enrolments, session logs, 180 daily inspirations, and certificates wi
 - **Dynamic Rolling Schedule:** If a participant misses a day, assignments smoothly roll forward without doubling tomorrow's load.
 - **Bilingual & RTL:** Seamless switching between Arabic (with Quranic typography) and English.
 - **Opening Verse Anchors:** Displays the exact opening ayah incipit for each assigned Juz.
-- **180 Verified Daily Reminders:** Sourced authentic Hadiths, Qur'anic verses, and classical scholar quotes.
+- **Curated Daily Reminders:** Sourced authentic Hadiths, Qur'anic verses, and classical scholar quotes.
 - **Formal Certificate of Completion:** High-resolution printable certificate with cryptographic verification ID, consistency score, and distinction honour.
 
 ---

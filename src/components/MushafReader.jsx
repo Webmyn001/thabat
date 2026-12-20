@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, BookOpen, AlertCircle, Loader2 } from 'lucide-react';
+import { formatRepetitionLabel, normalizeRepetitionsPerPage } from '../utils/scheduleEngine';
 
 const pageCache = new Map();
 
@@ -41,13 +42,30 @@ function toArabicIndic(num) {
   return String(num).split('').map(ch => map[Number(ch)] ?? ch).join('');
 }
 
-export default function MushafReader({ pages = [], language = 'en' }) {
+export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessionType = 'morning', language = 'en' }) {
   const safePages = useMemo(() => {
     const cleaned = (Array.isArray(pages) ? pages : [])
       .map(n => Number(n))
       .filter(n => Number.isFinite(n) && n >= 1 && n <= 604);
     return cleaned.length ? [...new Set(cleaned)].sort((a, b) => a - b) : [];
   }, [pages]);
+
+  const safeRepetitions = useMemo(
+    () => normalizeRepetitionsPerPage(repetitionsPerPage) || 1,
+    [repetitionsPerPage]
+  );
+
+  // Expand every page into its repetition steps. A plan of 10 pages × 5
+  // repetitions yields 50 steps, so the participant sees "1st time" through
+  // "5th time" on a page before moving on to the next page.
+  const steps = useMemo(() => safePages.flatMap((page, pageIndex) =>
+    Array.from({ length: safeRepetitions }, (_, repetitionIndex) => ({
+      key: `${page}_${repetitionIndex + 1}`,
+      page,
+      pageIndex,
+      repetition: repetitionIndex + 1,
+    }))
+  ), [safePages, safeRepetitions]);
 
   const [index, setIndex] = useState(0);
   const [pageData, setPageData] = useState(null);
@@ -56,13 +74,14 @@ export default function MushafReader({ pages = [], language = 'en' }) {
 
   useEffect(() => {
     setIndex(0);
-  }, [safePages.join(',')]);
+  }, [steps]);
 
-  const currentPage = safePages[index] || safePages[0];
+  const currentStep = steps[index] || steps[0] || null;
+  const currentPage = currentStep?.page || null;
 
   useEffect(() => {
     let cancelled = false;
-    if (!currentPage) return;
+    if (!currentPage) return undefined;
     setLoading(true);
     setError('');
     fetchMushafPage(currentPage)
@@ -72,13 +91,13 @@ export default function MushafReader({ pages = [], language = 'en' }) {
     return () => { cancelled = true; };
   }, [currentPage]);
 
-  // Prefetch neighbors
+  // Prefetch the pages adjacent to the current repetition step.
   useEffect(() => {
-    const next = safePages[index + 1];
-    const prev = safePages[index - 1];
+    const next = steps[index + 1]?.page;
+    const prev = steps[index - 1]?.page;
     if (next) fetchMushafPage(next).catch(() => {});
     if (prev) fetchMushafPage(prev).catch(() => {});
-  }, [index, safePages]);
+  }, [index, steps]);
 
   if (!safePages.length) {
     return (
@@ -90,7 +109,10 @@ export default function MushafReader({ pages = [], language = 'en' }) {
 
   const isRtl = language === 'ar';
   const atStart = index === 0;
-  const atEnd = index === safePages.length - 1;
+  const atEnd = index === steps.length - 1;
+  const sessionLabel = sessionType === 'evening'
+    ? (language === 'ar' ? 'جلسة المساء' : 'Evening session')
+    : (language === 'ar' ? 'جلسة الصباح' : 'Morning session');
 
   return (
     <div className="rounded-3xl border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
@@ -101,35 +123,45 @@ export default function MushafReader({ pages = [], language = 'en' }) {
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold text-emerald-900 dark:text-emerald-100">
-              {language === 'ar' ? 'مصحف القراءة (عثماني)' : 'Mushaf Reading (Uthmani)'}
+              {sessionLabel} · {language === 'ar' ? 'التكرار من المصحف (عثماني)' : 'Mushaf Tikrar (Uthmani)'}
             </div>
             <div className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
               {language === 'ar'
-                ? `صفحة ${currentPage} من ${safePages.length} (ضمن نطاق اليوم)`
-                : `Page ${currentPage} · ${index + 1} of ${safePages.length} assigned page${safePages.length === 1 ? '' : 's'}`}
+                ? `${formatRepetitionLabel(currentStep.repetition, 'ar')} · صفحة ${toArabicIndic(currentPage)} من ${toArabicIndic(safePages.length)}`
+                : `${formatRepetitionLabel(currentStep.repetition, 'en')} · page ${currentPage} of ${safePages.length}`}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">
+            {formatRepetitionLabel(currentStep.repetition, language)}
+          </div>
+          <div className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-100 min-w-[72px] text-center">
+            {language === 'ar'
+              ? `ص ${toArabicIndic(currentPage)} · ${toArabicIndic(safeRepetitions)} تكرارات`
+              : `p. ${currentPage} · ${safeRepetitions}×`}
+          </div>
           <button
             type="button"
             onClick={() => setIndex(i => Math.max(0, i - 1))}
             disabled={atStart}
             className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-            aria-label={isRtl ? 'الصفحة السابقة' : 'Previous page'}
+            aria-label={isRtl ? 'التكرار السابق' : 'Previous repetition'}
           >
             <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
           </button>
-          <div className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-100 min-w-[72px] text-center">
-            {language === 'ar' ? `ص ${toArabicIndic(currentPage)}` : `p. ${currentPage}`}
+          <div className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-900 dark:text-emerald-100 text-center whitespace-nowrap">
+            {language === 'ar'
+              ? `${toArabicIndic(index + 1)} / ${toArabicIndic(steps.length)}`
+              : `${index + 1} / ${steps.length}`}
           </div>
           <button
             type="button"
-            onClick={() => setIndex(i => Math.min(safePages.length - 1, i + 1))}
+            onClick={() => setIndex(i => Math.min(steps.length - 1, i + 1))}
             disabled={atEnd}
             className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-            aria-label={isRtl ? 'الصفحة التالية' : 'Next page'}
+            aria-label={isRtl ? 'التكرار التالي' : 'Next repetition'}
           >
             <ChevronRight className="w-4 h-4 rtl:rotate-180" />
           </button>
@@ -154,8 +186,14 @@ export default function MushafReader({ pages = [], language = 'en' }) {
           </div>
         )}
 
-        {!loading && !error && pageData && (
+        {!loading && !error && pageData?.page === currentPage && (
           <div className="space-y-5">
+            <div className="mx-auto max-w-3xl rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-4 py-2.5 text-center text-xs font-bold text-emerald-900 dark:text-emerald-200">
+              {language === 'ar'
+                ? `${formatRepetitionLabel(currentStep.repetition, 'ar')} — اقرأ الصفحة ${toArabicIndic(currentPage)} قبل الانتقال للتالية.`
+                : `${formatRepetitionLabel(currentStep.repetition, 'en')} — read page ${currentPage} before moving to the next page.`}
+            </div>
+
             <div className="mx-auto max-w-3xl rounded-2xl bg-[#fbfaf6] dark:bg-slate-950/40 border border-amber-100 dark:border-slate-800 px-4 sm:px-8 py-6 sm:py-8">
               {pageData.groups.map((group, gi) => (
                 <div key={`${group.surahNum}-${gi}`} className="mb-6 last:mb-0">
@@ -203,20 +241,26 @@ export default function MushafReader({ pages = [], language = 'en' }) {
       {safePages.length > 1 && (
         <div className="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-            {safePages.map((p, i) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setIndex(i)}
-                className={`min-w-[36px] h-9 px-2 rounded-lg text-xs font-bold border transition-colors ${
-                  i === index
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
+            {safePages.map((p) => {
+              const isCurrentPage = currentStep.page === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setIndex(Math.max(0, steps.findIndex(step => step.page === p)))}
+                  title={language === 'ar'
+                    ? `الصفحة ${toArabicIndic(p)} · ${safeRepetitions} تكرارات`
+                    : `Page ${p} · ${safeRepetitions} repetitions`}
+                  className={`min-w-[36px] h-9 px-2 rounded-lg text-xs font-bold border transition-colors ${
+                    isCurrentPage
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                  }`}
+                >
+                  {p}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

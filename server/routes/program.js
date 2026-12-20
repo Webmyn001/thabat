@@ -8,6 +8,9 @@ import {
   formatDate,
   getPlanConfig,
   normalizeDailyPages,
+  normalizeRepetitionsPerPage,
+  DEFAULT_DAILY_PAGES,
+  DEFAULT_REPETITIONS_PER_PAGE,
 } from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
@@ -15,24 +18,38 @@ const router = express.Router();
 function getOrCreateEnrolment(userId) {
   let enrolment = store.findOne('enrolments', e => e.userId === userId);
   if (!enrolment) {
+    const defaultPlan = getPlanConfig({
+      planType: 'custom_pages',
+      dailyPages: DEFAULT_DAILY_PAGES,
+      repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+    });
     enrolment = store.insert('enrolments', {
       userId,
       startDate: formatDate(new Date()),
-      planType: 'canonical90',
-      dailyPages: null,
-      totalDays: 90,
+      planType: defaultPlan.planType,
+      dailyPages: defaultPlan.dailyPages,
+      repetitionsPerPage: defaultPlan.repetitionsPerPage,
+      totalDays: defaultPlan.totalDays,
       currentProgramDay: 1,
       currentPhase: 1,
       isCompleted: false,
       createdAt: new Date().toISOString()
     });
-  } else if (!enrolment.planType) {
-    // Backfill legacy enrolments in-place so all downstream logic has a plan.
-    enrolment = store.update('enrolments', e => e.userId === userId, {
-      planType: 'canonical90',
-      dailyPages: null,
-      totalDays: 90,
-    }) || { ...enrolment, planType: 'canonical90', dailyPages: null, totalDays: 90 };
+  } else {
+    // Normalise legacy or incomplete enrolments to the active flexible plan so
+    // no participant is ever served the retired schedule.
+    const activePlan = getPlanConfig(enrolment);
+    if (enrolment.planType !== activePlan.planType
+      || Number(enrolment.dailyPages || 0) !== activePlan.dailyPages
+      || Number(enrolment.repetitionsPerPage || 0) !== activePlan.repetitionsPerPage
+      || Number(enrolment.totalDays || 0) !== activePlan.totalDays) {
+      enrolment = store.update('enrolments', e => e.userId === userId, {
+        planType: activePlan.planType,
+        dailyPages: activePlan.dailyPages,
+        repetitionsPerPage: activePlan.repetitionsPerPage,
+        totalDays: activePlan.totalDays,
+      }) || { ...enrolment, ...activePlan };
+    }
   }
   return enrolment;
 }
@@ -221,31 +238,54 @@ router.post('/update-start-date', authenticateToken, (req, res) => {
 });
 
 // POST /api/program/update-plan
-// Updates the reading plan (daily pages). If the user already has progress,
+// Updates the reading plan. If the user already has progress,
 // the client must send resetProgress=true to confirm the reset.
 router.post('/update-plan', authenticateToken, (req, res) => {
   try {
     const userId = req.user.id;
-    const { planType, dailyPages, resetProgress } = req.body;
+    const { planType, dailyPages, repetitionsPerPage, resetProgress } = req.body;
 
     const enrolment = getOrCreateEnrolment(userId);
     const existingLogs = store.find('sessionLogs', s => s.userId === userId && s.isCompleted);
 
-    let nextPlan;
     if (planType === 'canonical90') {
-      nextPlan = { planType: 'canonical90', dailyPages: null, totalDays: 90 };
-    } else {
-      const normalizedPages = normalizeDailyPages(dailyPages);
-      if (!normalizedPages) {
-        return res.status(400).json({ error: "Please choose a valid daily page target between 1 and 60 pages." });
-      }
-      nextPlan = getPlanConfig({ planType: 'custom_pages', dailyPages: normalizedPages });
+      return res.status(400).json({ error: "Choose a flexible reading plan." });
     }
 
-    const samePlan = (enrolment.planType || 'canonical90') === nextPlan.planType
-      && Number(enrolment.dailyPages || 0) === Number(nextPlan.dailyPages || 0);
+    const dailyPagesProvided = dailyPages !== undefined && dailyPages !== null && dailyPages !== '';
+    const repetitionsProvided = repetitionsPerPage !== undefined && repetitionsPerPage !== null && repetitionsPerPage !== '';
+
+    const normalizedPages = dailyPagesProvided
+      ? normalizeDailyPages(dailyPages)
+      : (normalizeDailyPages(enrolment.dailyPages) || DEFAULT_DAILY_PAGES);
+    if (dailyPagesProvided && !normalizeDailyPages(dailyPages)) {
+      return res.status(400).json({ error: "Please choose a valid daily page target between 1 and 60 pages." });
+    }
+
+    const normalizedRepetitions = repetitionsProvided
+      ? normalizeRepetitionsPerPage(repetitionsPerPage)
+      : (normalizeRepetitionsPerPage(enrolment.repetitionsPerPage) || DEFAULT_REPETITIONS_PER_PAGE);
+    if (repetitionsProvided && !normalizeRepetitionsPerPage(repetitionsPerPage)) {
+      return res.status(400).json({ error: "Please choose a valid repetition target between 1 and 20 times per page." });
+    }
+
+    const nextPlan = getPlanConfig({
+      planType: 'custom_pages',
+      dailyPages: normalizedPages,
+      repetitionsPerPage: normalizedRepetitions,
+    });
+
+    const currentPlan = getPlanConfig(enrolment);
+    const samePlan = currentPlan.planType === nextPlan.planType
+      && currentPlan.dailyPages === nextPlan.dailyPages
+      && currentPlan.repetitionsPerPage === nextPlan.repetitionsPerPage;
     if (samePlan) {
-      return res.json({ message: "This reading plan is already active.", enrolment, plan: nextPlan });
+      const plan = getPlanConfig(enrolment);
+      return res.json({
+        message: "This reading plan is already active.",
+        enrolment: { ...enrolment, ...plan },
+        plan,
+      });
     }
 
     if (existingLogs.length > 0 && !resetProgress) {
@@ -263,6 +303,7 @@ router.post('/update-plan', authenticateToken, (req, res) => {
     const updated = store.update('enrolments', e => e.userId === userId, {
       planType: nextPlan.planType,
       dailyPages: nextPlan.dailyPages,
+      repetitionsPerPage: nextPlan.repetitionsPerPage,
       totalDays: nextPlan.totalDays,
       isCompleted: false,
       completedAt: null,
@@ -286,6 +327,57 @@ router.post('/update-plan', authenticateToken, (req, res) => {
   } catch (err) {
     console.error("Update plan error:", err);
     res.status(500).json({ error: "Failed to update reading plan." });
+  }
+});
+
+// GET /api/program/leaderboard
+router.get('/leaderboard', authenticateToken, (req, res) => {
+  try {
+    const todayDateStr = formatDate(new Date());
+    const users = store.find('users', u => u.role !== 'admin' && u.isEmailVerified !== false);
+
+    const leaderboard = users.map(user => {
+      const enrolment = store.findOne('enrolments', e => e.userId === user.id);
+      const plan = getPlanConfig(enrolment || {
+        planType: 'custom_pages',
+        dailyPages: DEFAULT_DAILY_PAGES,
+        repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+      });
+      const sessionsMap = buildSessionsMap(user.id);
+      const metrics = calculateScheduleMetrics(enrolment?.startDate, sessionsMap, todayDateStr, plan);
+
+      return {
+        userId: user.id,
+        fullName: user.fullName || '',
+        dailyPages: plan.dailyPages,
+        repetitionsPerPage: plan.repetitionsPerPage,
+        sessionsPerDay: plan.sessionsPerDay,
+        planType: plan.planType,
+        startDate: enrolment?.startDate || '',
+        completedSessions: metrics.totalSessionsCompleted,
+        expectedSessionsToDate: metrics.expectedSessionsToDate,
+        consistencyPercent: metrics.consistencyPercent,
+        currentStreak: metrics.currentStreak,
+        longestStreak: metrics.longestStreak,
+        totalSessionsTarget: metrics.totalSessionsTarget,
+        totalDays: metrics.totalDays,
+        isCompleted: metrics.isAllCompleted,
+      };
+    });
+
+    leaderboard.sort((a, b) => {
+      if (b.consistencyPercent !== a.consistencyPercent) return b.consistencyPercent - a.consistencyPercent;
+      if (b.currentStreak !== a.currentStreak) return b.currentStreak - a.currentStreak;
+      if (b.completedSessions !== a.completedSessions) return b.completedSessions - a.completedSessions;
+      return (a.fullName || '').localeCompare(b.fullName || '');
+    });
+
+    const ranked = leaderboard.map((entry, index) => ({ rank: index + 1, ...entry }));
+
+    res.json({ leaderboard: ranked, updatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error("Leaderboard error:", err);
+    res.status(500).json({ error: "Failed to load leaderboard." });
   }
 });
 

@@ -9,6 +9,7 @@ import {
   Flame, 
   Globe, 
   Award, 
+  Trophy,
   ShieldCheck, 
   LogOut,
   Menu,
@@ -30,6 +31,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenLogin, onOpenReg
     { id: 'dashboard', label: t('navDashboard'), icon: BookOpen },
     { id: 'progress', label: t('navProgress'), icon: BarChart3 },
     { id: 'history', label: t('navHistory'), icon: Calendar },
+    { id: 'leaderboard', label: t('navLeaderboard'), icon: Trophy },
     { id: 'certificate', label: t('navCertificate'), icon: Award },
     { id: 'settings', label: t('navSettings'), icon: SettingsIcon },
     ...(isAdmin

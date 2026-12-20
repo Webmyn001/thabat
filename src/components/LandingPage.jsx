@@ -116,7 +116,7 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
         <div className="max-w-3xl space-y-4">
           <div className="inline-flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider">
             <BookOpen className="w-4 h-4" />
-            <span>Muroja'ah & Tikrar</span>
+            <span>{language === 'ar' ? 'خطة قراءة القرآن' : "Qur'an Reading Plan"}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
             {t('aboutTitle')}
@@ -143,7 +143,7 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
         </div>
       </section>
 
-      {/* 3. The 5 Phases + Quran Completion Count */}
+      {/* 3. How the Programme Works */}
       <section className="space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white">
@@ -151,19 +151,19 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
           </h2>
           <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
             {language === 'ar'
-              ? 'خمس مراحل متصاعدة لترسيخ الحفظ وتعميق الإتقان.'
-              : 'Five progressive phases, each building deeper mastery of the Qur\'an.'}
+              ? 'خطة مرنة تناسب وقتك: اختر صفحاتك، كرّرها، وثابر يوميًا.'
+              : 'A flexible plan that fits your time: choose your pages, repeat them, and stay consistent.'}
           </p>
         </div>
 
-        {/* ── Quran Completion Count Banner ── */}
+        {/* Plan Summary Banner */}
         <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-950 via-amber-900 to-emerald-950 text-white text-center shadow-2xl border border-amber-700/40 relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(251,191,36,0.15)_0%,transparent_70%)]" />
           <div className="relative z-10 space-y-3">
             <div className="text-xs font-bold uppercase tracking-widest text-amber-300">
               {t('quranCompletionLabel')}
             </div>
-            <div className="text-6xl sm:text-8xl font-black text-amber-400 leading-none drop-shadow-lg">18×</div>
+            <div className="text-5xl sm:text-7xl font-black text-amber-400 leading-none drop-shadow-lg">604</div>
             <div className="text-xl sm:text-2xl font-bold text-white">
               {t('quranCompletionCount')}
             </div>
@@ -176,10 +176,9 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
           </div>
         </div>
 
-        {/* ── Phase Cards ── */}
+        {/* Feature Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          
-          {/* Phase 1 */}
+
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div className="flex items-center gap-2">
@@ -190,15 +189,11 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{t('phase1Desc')}</p>
             </div>
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              📖 30 sessions · 3 Juz morning + 3 Juz evening Tikrar
+              {language === 'ar' ? 'من 1 إلى 60 صفحة يوميًا' : '1–60 pages per day'}
             </div>
           </div>
 
-          {/* Phase 2 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-400/60 dark:border-amber-600/60 shadow-xs flex flex-col justify-between space-y-4 relative overflow-hidden">
-            <div className="absolute top-3 right-3 rtl:right-auto rtl:left-3 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-[10px] font-black uppercase tracking-wider">
-              {language === 'ar' ? '٦ ختمات' : '6 Khatmahs'}
-            </div>
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <span className="w-7 h-7 rounded-xl bg-teal-600 text-white text-xs font-black flex items-center justify-center">2</span>
@@ -208,11 +203,10 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{t('phase2Desc')}</p>
             </div>
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-teal-700 dark:text-teal-400">
-              📖 30 sessions · 3 Juz morning + 3 Juz evening · <span className="text-amber-700 dark:text-amber-400">{language === 'ar' ? '🌟 ٦ ختمات تامة' : '🌟 6 Complete Khatmahs'}</span>
+              {language === 'ar' ? 'صباحية + مسائية كل يوم' : 'Morning + evening every day'}
             </div>
           </div>
 
-          {/* Phase 3 */}
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div className="flex items-center gap-2">
@@ -223,15 +217,11 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{t('phase3Desc')}</p>
             </div>
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-violet-700 dark:text-violet-400">
-              📖 30 sessions · 3 Juz morning + 3 Juz evening Tikrar
+              {language === 'ar' ? 'تكرار (Tikrar) من 1 إلى 20' : 'Tikrar: 1–20 repetitions per page'}
             </div>
           </div>
 
-          {/* Phase 4 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-400/60 dark:border-amber-600/60 shadow-xs flex flex-col justify-between space-y-4 relative overflow-hidden">
-            <div className="absolute top-3 right-3 rtl:right-auto rtl:left-3 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-[10px] font-black uppercase tracking-wider">
-              {language === 'ar' ? '١٢ ختمة' : '12 Khatmahs'}
-            </div>
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <span className="w-7 h-7 rounded-xl bg-orange-600 text-white text-xs font-black flex items-center justify-center">4</span>
@@ -241,16 +231,12 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{t('phase4Desc')}</p>
             </div>
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-orange-700 dark:text-orange-400">
-              📖 30 sessions · 3 Juz morning + 3 Juz evening · <span className="text-amber-700 dark:text-amber-400">{language === 'ar' ? '🌟 ١٢ ختمة تراكمية' : '🌟 12 Total Khatmahs'}</span>
+              {language === 'ar' ? 'نسبة الثبات = المكتمل ÷ المتوقع' : 'Consistency = completed ÷ expected'}
             </div>
           </div>
 
-          {/* Phase 5 — spans full width on lg */}
           <div className="p-6 rounded-3xl bg-gradient-to-br from-emerald-900 to-teal-900 text-white border border-emerald-700/60 shadow-xl flex flex-col justify-between space-y-4 sm:col-span-2 lg:col-span-2 relative overflow-hidden">
-            <div className="absolute top-3 right-3 rtl:right-auto rtl:left-3 px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/30 text-amber-200 text-[10px] font-black uppercase tracking-wider">
-              {language === 'ar' ? 'الختمات ١٣–١٨ · ٦ ختمات إضافية' : 'Khatmahs #13–18 · 6 Additional Readings'}
-            </div>
-            <div className="space-y-3 mt-4">
+            <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-xl bg-amber-500 text-emerald-950 text-sm font-black flex items-center justify-center shadow">5</span>
                 <span className="text-xs font-bold text-amber-300">{t('phase5Title')}</span>
@@ -259,9 +245,9 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">{t('phase5Desc')}</p>
             </div>
             <div className="pt-3 border-t border-white/15 text-xs font-semibold text-amber-300 flex flex-wrap gap-3">
-              <span>🌟 60 sessions</span>
-              <span>· 5 Juz morning reading + 1 Juz evening offhand from pure memory</span>
-              <span>· {language === 'ar' ? 'إجمالي البرنامج: ١٨ ختمة كاملة' : 'Grand Total: 18 Complete Khatmahs'}</span>
+              <span>{language === 'ar' ? 'ملخص الخطة' : 'Plan summary'}</span>
+              <span>• {language === 'ar' ? 'نسبة الثبات' : 'Consistency score'}</span>
+              <span>• {language === 'ar' ? 'شهادة عند الإتمام' : 'Certificate on completion'}</span>
             </div>
           </div>
 

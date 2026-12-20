@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth, API_BASE } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { formatDisplayDate, TOTAL_PROGRAM_SESSIONS } from '../utils/scheduleEngine.js';
+import { formatDisplayDate } from '../utils/scheduleEngine.js';
 
 export default function AdminDashboard({ setActiveTab }) {
   const { token, currentUser, requestAdminPasswordOtp, changeAdminPassword, refreshUser } = useAuth();
@@ -338,7 +338,7 @@ export default function AdminDashboard({ setActiveTab }) {
                   onClick={() => setActiveAdminTab('inspirations')}
                   className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200"
                 >
-                  Manage 180 Reminders
+                  {language === 'ar' ? 'إدارة التذكيرات اليومية' : 'Manage Daily Reminders'}
                 </button>
               </div>
             </div>
@@ -418,10 +418,10 @@ export default function AdminDashboard({ setActiveTab }) {
                     </td>
                     <td className="py-3 px-4">
                       <span className="font-bold text-emerald-700 dark:text-emerald-400">Day {p.currentProgramDay}</span>
-                      <span className="text-[10px] text-slate-400 block">Phase {p.currentPhase}</span>
+                      <span className="text-[10px] text-slate-400 block">{p.dailyPages || 0} pages/day · {p.repetitionsPerPage || 0}× repetitions</span>
                     </td>
                     <td className="py-3 px-4 text-center font-bold">
-                      {p.totalSessionsCompleted} / {TOTAL_PROGRAM_SESSIONS}
+                      {p.totalSessionsCompleted} / {p.totalSessionsTarget || 0}
                     </td>
                     <td className="py-3 px-4 text-center">
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -457,7 +457,7 @@ export default function AdminDashboard({ setActiveTab }) {
         </div>
       )}
 
-      {/* TAB 3: Inspirations Manager (180 entries) */}
+      {/* TAB 3: Inspirations Manager */}
       {activeAdminTab === 'inspirations' && (
         <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -466,7 +466,7 @@ export default function AdminDashboard({ setActiveTab }) {
                 Daily Inspiration Library ({inspirations.length} Reminders)
               </h3>
               <p className="text-xs text-slate-500">
-                180 verified daily entries across Quran, Hadith, Scholars, and Motivational reflections.
+                Curated daily entries across Quran, Hadith, Scholars, and Motivational reflections.
               </p>
             </div>
 
@@ -896,8 +896,9 @@ export default function AdminDashboard({ setActiveTab }) {
               <div><strong>Email:</strong> {selectedParticipant.email}</div>
               <div><strong>Phone:</strong> {selectedParticipant.phone || 'Not specified'}</div>
               <div><strong>Start Date:</strong> {selectedParticipant.startDate}</div>
-              <div><strong>Current Programme Day:</strong> Day {selectedParticipant.currentProgramDay} (Phase {selectedParticipant.currentPhase})</div>
-              <div><strong>Completed Sessions:</strong> {selectedParticipant.totalSessionsCompleted} / {TOTAL_PROGRAM_SESSIONS} ({selectedParticipant.overallPercentage}%)</div>
+              <div><strong>Current Programme Day:</strong> Day {selectedParticipant.currentProgramDay}</div>
+              <div><strong>Daily Plan:</strong> {selectedParticipant.dailyPages || 0} pages/day · {selectedParticipant.repetitionsPerPage || 0}× repetitions</div>
+              <div><strong>Completed Sessions:</strong> {selectedParticipant.totalSessionsCompleted} / {selectedParticipant.totalSessionsTarget || 0} ({selectedParticipant.overallPercentage}%)</div>
               <div><strong>Missed Days:</strong> {selectedParticipant.missedDaysCount}</div>
               <div><strong>Current Streak:</strong> {selectedParticipant.currentStreak} days</div>
             </div>

@@ -114,7 +114,7 @@ export async function sendVerificationOtpEmail({ toEmail, fullName, otpCode, lan
               <div style="font-size: 13px; color: #6ee7b7; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px;">
                 ${isPasswordReset
                   ? (isAr ? 'إعادة تعيين كلمة مرور الإدارة' : 'Administrator Password Reset')
-                  : '90-Day Qur\'an Revision Programme'}
+                  : (isAr ? 'برنامج قراءة القرآن الكريم' : "Qur'an Reading Programme")}
               </div>
               <div style="margin-top: 14px; font-size: 15px; color: #a7f3d0; font-family: 'Amiri', 'Traditional Arabic', serif;">
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
@@ -159,8 +159,8 @@ export async function sendVerificationOtpEmail({ toEmail, fullName, otpCode, lan
                 </p>
                 <p style="font-size: 12px; color: #64748b; margin: 0; line-height: 1.4;">
                   ✨ ${isAr 
-                    ? 'بمجرد التحقق، سيبقى جهازك مسجلاً ومحفوظاً طوال مدة البرنامج الـ 90 يوماً بلا حاجة لإعادة إدخال الرمز يومياً.' 
-                    : 'Once verified, your device will remain logged in for the full 90-day programme without needing daily OTP codes.'}
+                    ? 'بمجرد التحقق، سيبقى جهازك مسجلاً على هذا الجهاز حتى تقوم بتسجيل الخروج.'
+                    : 'Once verified, your device will remain signed in until you log out.'}
                 </p>
               </div>
 

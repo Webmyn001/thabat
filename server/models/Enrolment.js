@@ -4,11 +4,12 @@ const EnrolmentSchema = new mongoose.Schema({
   id: { type: String, unique: true },
   userId: { type: String, required: true, index: true },
   startDate: { type: String, required: true },
-  // 'canonical90' preserves the original fixed 90-day programme for existing users.
-  // 'custom_pages' lets the participant choose how many Qur'an pages to read per day.
-  planType: { type: String, enum: ['canonical90', 'custom_pages'], default: 'canonical90' },
+  // 'custom_pages' is the active flexible plan (pages/day, repetitions/page, auto duration).
+  // 'canonical90' is retained only for legacy accounts and must keep working internally.
+  planType: { type: String, enum: ['canonical90', 'custom_pages'], default: 'custom_pages' },
   dailyPages: { type: Number, default: null },
-  totalDays: { type: Number, default: 90 },
+  repetitionsPerPage: { type: Number, default: null },
+  totalDays: { type: Number, default: 0 },
   currentProgramDay: { type: Number, default: 1 },
   currentPhase: { type: Number, default: 1 },
   isCompleted: { type: Boolean, default: false },

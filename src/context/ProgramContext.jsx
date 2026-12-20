@@ -1,13 +1,21 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth, API_BASE } from './AuthContext';
 import {
-  CANONICAL_PROGRAM,
   addDays,
   formatDate,
   calculateScheduleMetrics,
   getProgramMeta,
   getPlanConfig,
+  DEFAULT_DAILY_PAGES,
+  DEFAULT_REPETITIONS_PER_PAGE,
 } from '../utils/scheduleEngine.js';
+
+const DEFAULT_PLAN = {
+  planType: 'custom_pages',
+  dailyPages: DEFAULT_DAILY_PAGES,
+  repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+  sessionsPerDay: 2,
+};
 
 const ProgramContext = createContext(null);
 
@@ -16,8 +24,8 @@ export function ProgramProvider({ children }) {
 
   const [sessions, setSessions] = useState({});
   const [enrolment, setEnrolment] = useState(null);
-  const [programDays, setProgramDays] = useState(CANONICAL_PROGRAM);
-  const [plan, setPlan] = useState(getPlanConfig({ planType: 'canonical90' }));
+  const [programDays, setProgramDays] = useState(getProgramMeta(DEFAULT_PLAN).days);
+  const [plan, setPlan] = useState(getPlanConfig(DEFAULT_PLAN));
   const [dailyInspiration, setDailyInspiration] = useState(null);
   const [customDayNotes, setCustomDayNotes] = useState({});
   const [isLoadingProgram, setIsLoadingProgram] = useState(true);
@@ -64,7 +72,7 @@ export function ProgramProvider({ children }) {
     if (data.enrolment) setEnrolment(data.enrolment || null);
     if (data.todayDateStr) setCurrentDateStr(data.todayDateStr);
 
-    const nextPlan = getPlanConfig(data.plan || data.enrolment || { planType: 'canonical90' });
+    const nextPlan = getPlanConfig(data.plan || data.enrolment || DEFAULT_PLAN);
     setPlan(nextPlan);
 
     if (Array.isArray(data.programDays) && data.programDays.length > 0) {
@@ -79,8 +87,8 @@ export function ProgramProvider({ children }) {
       setIsLoadingProgram(false);
       setSessions({});
       setEnrolment(null);
-      setProgramDays(CANONICAL_PROGRAM);
-      setPlan(getPlanConfig({ planType: 'canonical90' }));
+      setProgramDays(getProgramMeta(DEFAULT_PLAN).days);
+      setPlan(getPlanConfig(DEFAULT_PLAN));
       return;
     }
 
@@ -110,8 +118,8 @@ export function ProgramProvider({ children }) {
     return calculateScheduleMetrics(startDate, sessions, currentDateStr, plan);
   }, [startDate, sessions, currentDateStr, plan]);
 
-  const activeDay = metrics.activeDay || programDays[0] || CANONICAL_PROGRAM[0];
-  const totalDays = programDays.length || plan.totalDays || 90;
+  const activeDay = metrics.activeDay || programDays[0] || null;
+  const totalDays = programDays.length || plan.totalDays || 0;
   const totalSessions = programDays.reduce((sum, d) => sum + (d.sessions?.length || 0), 0);
 
   const getDayScheduledDate = useCallback((dayNumber) => {
@@ -222,7 +230,7 @@ export function ProgramProvider({ children }) {
     }
   };
 
-  const updatePlan = async ({ planType, dailyPages, resetProgress = false }) => {
+  const updatePlan = async ({ planType = 'custom_pages', dailyPages, repetitionsPerPage, resetProgress = false }) => {
     if (!token) throw new Error('You must be signed in to update your plan.');
     const res = await fetch(`${API_BASE}/program/update-plan`, {
       method: 'POST',
@@ -230,7 +238,7 @@ export function ProgramProvider({ children }) {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       },
-      body: JSON.stringify({ planType, dailyPages, resetProgress })
+      body: JSON.stringify({ planType, dailyPages, repetitionsPerPage, resetProgress })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {

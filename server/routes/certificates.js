@@ -8,6 +8,8 @@ import {
   getProgramMeta,
   formatDate,
   describePlan,
+  DEFAULT_DAILY_PAGES,
+  DEFAULT_REPETITIONS_PER_PAGE,
 } from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
@@ -44,7 +46,11 @@ function ensureCertificateDates(certificate, userId) {
 
 function getUserPlan(userId) {
   const enrolment = store.findOne('enrolments', e => e.userId === userId);
-  return getPlanConfig(enrolment || { planType: 'canonical90' });
+  return getPlanConfig(enrolment || {
+    planType: 'custom_pages',
+    dailyPages: DEFAULT_DAILY_PAGES,
+    repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+  });
 }
 
 // GET /api/certificates/eligibility
@@ -58,7 +64,11 @@ router.get('/eligibility', authenticateToken, (req, res) => {
 
     const userId = req.user.id;
     const enrolment = store.findOne('enrolments', e => e.userId === userId);
-    const plan = getPlanConfig(enrolment || {});
+    const plan = getPlanConfig(enrolment || {
+      planType: 'custom_pages',
+      dailyPages: DEFAULT_DAILY_PAGES,
+      repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+    });
     const meta = getProgramMeta(plan);
     const userSessionLogs = store.find('sessionLogs', s => s.userId === userId);
 
@@ -85,6 +95,7 @@ router.get('/eligibility', authenticateToken, (req, res) => {
       requiredSessions: meta.totalSessions,
       totalDays: meta.totalDays,
       dailyPages: plan.dailyPages,
+      repetitionsPerPage: plan.repetitionsPerPage,
       planType: plan.planType,
       planDescriptionEn: describePlan(plan, 'en'),
       planDescriptionAr: describePlan(plan, 'ar'),
@@ -112,7 +123,11 @@ router.post('/generate', authenticateToken, (req, res) => {
     const userId = req.user.id;
     const user = store.findOne('users', u => u.id === userId);
     const enrolment = store.findOne('enrolments', e => e.userId === userId);
-    const plan = getPlanConfig(enrolment || {});
+    const plan = getPlanConfig(enrolment || {
+      planType: 'custom_pages',
+      dailyPages: DEFAULT_DAILY_PAGES,
+      repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+    });
     const meta = getProgramMeta(plan);
     const userSessionLogs = store.find('sessionLogs', s => s.userId === userId);
 
@@ -160,6 +175,7 @@ router.post('/generate', authenticateToken, (req, res) => {
         gradeTitleAr: scoreInfo.gradeTitleAr,
         planType: plan.planType,
         dailyPages: plan.dailyPages,
+        repetitionsPerPage: plan.repetitionsPerPage,
         totalDays: meta.totalDays,
         planDescriptionEn: describePlan(plan, 'en'),
         planDescriptionAr: describePlan(plan, 'ar'),
@@ -223,9 +239,10 @@ router.get('/verify/:certNumber', (req, res) => {
         issueDate: cert.issueDate,
         startDate: cert.startDate || "",
         completionDate: cert.completionDate || cert.issueDate,
-        totalDays: cert.totalDays || 90,
+        totalDays: cert.totalDays || 0,
         dailyPages: cert.dailyPages || null,
-        planType: cert.planType || 'canonical90',
+        repetitionsPerPage: cert.repetitionsPerPage || null,
+        planType: cert.planType || 'custom_pages',
         planDescriptionEn: cert.planDescriptionEn || "",
         planDescriptionAr: cert.planDescriptionAr || "",
         scorePercent: cert.scorePercent,

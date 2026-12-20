@@ -4,7 +4,13 @@ import jwt from 'jsonwebtoken';
 import { store } from '../data/store.js';
 import { JWT_SECRET, authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { sendVerificationOtpEmail, sendPasswordResetOtpEmail } from '../utils/emailService.js';
-import { getPlanConfig, normalizeDailyPages } from '../../src/utils/scheduleEngine.js';
+import {
+  getPlanConfig,
+  normalizeDailyPages,
+  normalizeRepetitionsPerPage,
+  DEFAULT_DAILY_PAGES,
+  DEFAULT_REPETITIONS_PER_PAGE,
+} from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
 
@@ -67,8 +73,7 @@ function safeUser(user) {
 function issueToken(user) {
   return jwt.sign(
     { userId: user.id, email: user.email, role: user.role },
-    JWT_SECRET,
-    { expiresIn: '90d' }
+    JWT_SECRET
   );
 }
 
@@ -111,7 +116,7 @@ function consumeAllOtps(email, purpose) {
 // A 6-digit OTP is sent to their email to verify identity. No password is used.
 router.post('/register', async (req, res) => {
   try {
-    const { fullName, email, phone, hifzDeclarationAccepted, preferredLanguage, startDate, planType, dailyPages } = req.body;
+    const { fullName, email, phone, hifzDeclarationAccepted, preferredLanguage, startDate, dailyPages, repetitionsPerPage } = req.body;
 
     if (!fullName || !email) {
       return res.status(400).json({ error: "Full Name and Email are required." });
@@ -135,18 +140,28 @@ router.post('/register', async (req, res) => {
       }
     }
 
-    // Resolve reading plan. Default is the classic 90-day programme unless the
-    // participant explicitly chooses a custom daily-pages plan.
-    let resolvedPlan = { planType: 'canonical90', dailyPages: null, totalDays: 90 };
-    if (planType === 'custom_pages' || (dailyPages !== undefined && dailyPages !== null && dailyPages !== '')) {
-      const normalizedPages = normalizeDailyPages(dailyPages);
-      if (!normalizedPages) {
-        return res.status(400).json({
-          error: "Please choose a valid daily page target between 1 and 60 pages."
-        });
-      }
-      resolvedPlan = getPlanConfig({ planType: 'custom_pages', dailyPages: normalizedPages });
+    // Resolve reading plan. New accounts default to a flexible custom plan.
+    const dailyPagesProvided = dailyPages !== undefined && dailyPages !== null && dailyPages !== '';
+    const repetitionsProvided = repetitionsPerPage !== undefined && repetitionsPerPage !== null && repetitionsPerPage !== '';
+    const normalizedPages = dailyPagesProvided ? normalizeDailyPages(dailyPages) : DEFAULT_DAILY_PAGES;
+    if (dailyPagesProvided && !normalizedPages) {
+      return res.status(400).json({
+        error: "Please choose a valid daily page target between 1 and 60 pages."
+      });
     }
+    const normalizedRepetitions = repetitionsProvided
+      ? normalizeRepetitionsPerPage(repetitionsPerPage)
+      : DEFAULT_REPETITIONS_PER_PAGE;
+    if (repetitionsProvided && !normalizedRepetitions) {
+      return res.status(400).json({
+        error: "Please choose a valid repetition target between 1 and 20 times per page."
+      });
+    }
+    const resolvedPlan = getPlanConfig({
+      planType: 'custom_pages',
+      dailyPages: normalizedPages,
+      repetitionsPerPage: normalizedRepetitions,
+    });
 
     const cleanEmail = email.trim().toLowerCase();
     const cleanName = fullName.trim();
@@ -199,6 +214,7 @@ router.post('/register', async (req, res) => {
         startDate: effectiveStartDate,
         planType: resolvedPlan.planType,
         dailyPages: resolvedPlan.dailyPages,
+        repetitionsPerPage: resolvedPlan.repetitionsPerPage,
         totalDays: resolvedPlan.totalDays,
         currentProgramDay: 1,
         currentPhase: 1,
@@ -219,14 +235,17 @@ router.post('/register', async (req, res) => {
           startDate: startDate || pendingEnrolment.startDate,
           planType: resolvedPlan.planType,
           dailyPages: resolvedPlan.dailyPages,
+          repetitionsPerPage: resolvedPlan.repetitionsPerPage,
           totalDays: resolvedPlan.totalDays,
         });
-      } else if (pendingEnrolment && !pendingEnrolment.planType) {
-        // Backfill legacy enrolments.
+      } else if (pendingEnrolment) {
+        // Normalise legacy or incomplete enrolments to the active flexible plan.
+        const activePlan = getPlanConfig(pendingEnrolment);
         store.update('enrolments', e => e.userId === user.id, {
-          planType: 'canonical90',
-          dailyPages: null,
-          totalDays: 90,
+          planType: activePlan.planType,
+          dailyPages: activePlan.dailyPages,
+          repetitionsPerPage: activePlan.repetitionsPerPage,
+          totalDays: activePlan.totalDays,
         });
       }
     }
@@ -259,7 +278,7 @@ router.post('/register', async (req, res) => {
 // Participant-only passwordless login. Administrators must use /admin/login.
 router.post('/login', async (req, res) => {
   try {
-    const { fullName, email } = req.body;
+    const { email } = req.body;
 
     if (!email) {
       return res.status(400).json({ error: "Email address is required." });
@@ -270,7 +289,7 @@ router.post('/login', async (req, res) => {
 
     if (!user) {
       return res.status(404).json({
-        error: "No participant account found with this email. Please register to begin your Qur'an reading plan."
+        error: "No participant account found with this email. Please register to begin your reading plan."
       });
     }
 
@@ -278,11 +297,6 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({
         error: "Administrator accounts must sign in through the Administrator Portal."
       });
-    }
-
-    // Update Full Name if provided and non-empty
-    if (fullName && fullName.trim()) {
-      store.update('users', u => u.id === user.id, { fullName: fullName.trim() });
     }
 
     // Generate 6-digit OTP
@@ -357,9 +371,18 @@ router.post('/verify-otp', async (req, res) => {
     // Ensure enrolment exists
     let enrolment = store.findOne('enrolments', e => e.userId === verifiedUser.id);
     if (!enrolment) {
+      const defaultPlan = getPlanConfig({
+        planType: 'custom_pages',
+        dailyPages: DEFAULT_DAILY_PAGES,
+        repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+      });
       enrolment = store.insert('enrolments', {
         userId: verifiedUser.id,
-        startDate: new Date().toISOString().split('T')[0],
+        startDate: todayDateString(),
+        planType: defaultPlan.planType,
+        dailyPages: defaultPlan.dailyPages,
+        repetitionsPerPage: defaultPlan.repetitionsPerPage,
+        totalDays: defaultPlan.totalDays,
         currentProgramDay: 1,
         currentPhase: 1,
         isCompleted: false,

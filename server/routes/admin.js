@@ -8,6 +8,8 @@ import {
   getPlanConfig,
   getProgramMeta,
   describePlan,
+  DEFAULT_DAILY_PAGES,
+  DEFAULT_REPETITIONS_PER_PAGE,
 } from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
@@ -29,7 +31,11 @@ router.get('/overview', (req, res) => {
 
     users.forEach(u => {
       const enrolment = enrolments.find(e => e.userId === u.id);
-      const plan = getPlanConfig(enrolment || {});
+      const plan = getPlanConfig(enrolment || {
+        planType: 'custom_pages',
+        dailyPages: DEFAULT_DAILY_PAGES,
+        repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+      });
       const userLogs = sessionLogs.filter(s => s.userId === u.id);
       const map = {};
       userLogs.forEach(s => { map[s.sessionId] = { isCompleted: true, completedDate: s.completedDate }; });
@@ -79,7 +85,11 @@ router.get('/participants', (req, res) => {
 
     const participantsData = users.map(u => {
       const enrolment = enrolments.find(e => e.userId === u.id);
-      const plan = getPlanConfig(enrolment || {});
+      const plan = getPlanConfig(enrolment || {
+        planType: 'custom_pages',
+        dailyPages: DEFAULT_DAILY_PAGES,
+        repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+      });
       const meta = getProgramMeta(plan);
       const userLogs = sessionLogs.filter(s => s.userId === u.id);
       const map = {};
@@ -96,6 +106,7 @@ router.get('/participants', (req, res) => {
         startDate: enrolment?.startDate || "",
         planType: plan.planType,
         dailyPages: plan.dailyPages,
+        repetitionsPerPage: plan.repetitionsPerPage,
         totalDays: meta.totalDays,
         planDescriptionEn: describePlan(plan, 'en'),
         planDescriptionAr: describePlan(plan, 'ar'),
@@ -125,7 +136,11 @@ router.get('/participants/:id', (req, res) => {
     if (!user) return res.status(404).json({ error: "Participant not found." });
 
     const enrolment = store.findOne('enrolments', e => e.userId === user.id);
-    const plan = getPlanConfig(enrolment || {});
+    const plan = getPlanConfig(enrolment || {
+      planType: 'custom_pages',
+      dailyPages: DEFAULT_DAILY_PAGES,
+      repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+    });
     const meta = getProgramMeta(plan);
     const sessionLogs = store.find('sessionLogs', s => s.userId === user.id);
     const certificate = store.findOne('certificates', c => c.userId === user.id);
@@ -196,16 +211,16 @@ router.get('/certificate-preview', (req, res) => {
     const settings = store.getSettings();
     const admin = store.findOne('users', u => u.id === req.user.id);
 
-    // Preview uses a sample 90-day canonical plan by default. Real certificates
-    // reflect the participant's actual plan/duration.
-    const samplePlan = { planType: 'canonical90', dailyPages: null, totalDays: 90 };
+    const samplePlan = getPlanConfig({
+      planType: 'custom_pages',
+      dailyPages: DEFAULT_DAILY_PAGES,
+      repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+    });
     const sampleMeta = getProgramMeta(samplePlan);
     const scoreInfo = calculateCertificateScore(sampleMeta.totalSessions, 0, sampleMeta.totalSessions, sampleMeta.totalDays);
 
-    const adminEnrolment = store.findOne('enrolments', e => e.userId === req.user.id);
     const today = formatDate(new Date());
-    const previewStartDate = adminEnrolment?.startDate
-      || formatDate(new Date(Date.now() - 89 * 24 * 60 * 60 * 1000));
+    const previewStartDate = today;
 
     const previewCertificate = {
       id: "admin_preview",
@@ -223,7 +238,8 @@ router.get('/certificate-preview', (req, res) => {
       gradeTitleAr: scoreInfo.gradeTitleAr,
       planType: samplePlan.planType,
       dailyPages: samplePlan.dailyPages,
-      totalDays: samplePlan.totalDays,
+      repetitionsPerPage: samplePlan.repetitionsPerPage,
+      totalDays: sampleMeta.totalDays,
       planDescriptionEn: describePlan(samplePlan, 'en'),
       planDescriptionAr: describePlan(samplePlan, 'ar'),
       directorNameEn: settings.directorNameEn,

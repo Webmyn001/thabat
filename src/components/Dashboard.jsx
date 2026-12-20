@@ -3,7 +3,6 @@ import {
   CheckCircle2, 
   Circle, 
   RotateCcw, 
-  Calendar, 
   Clock, 
   Sparkles, 
   Flame, 
@@ -14,7 +13,6 @@ import {
   Check, 
   Sun, 
   Moon, 
-  ArrowRight,
   AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -24,7 +22,6 @@ import {
   formatDisplayDate, 
   getJuzDetails, 
   diffDays,
-  formatDate,
   describePlan
 } from '../utils/scheduleEngine.js';
 import MushafReader from './MushafReader.jsx';
@@ -51,13 +48,14 @@ export default function Dashboard({ setActiveTab }) {
 
   const [copiedQuote, setCopiedQuote] = useState(false);
   const [viewedDayOffset, setViewedDayOffset] = useState(0); // 0 means the current programme day
+  const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [actionError, setActionError] = useState('');
 
   // Default to the earliest unfinished day, but if that day is still in the
   // future, show today's scheduled day instead so we never present a locked
   // next-day task as the active card.
   const safeProgramDays = programDays?.length ? programDays : [];
-  const planDayCount = safeProgramDays.length || totalDays || 90;
+  const planDayCount = safeProgramDays.length || totalDays || 0;
   const todayProgramDayNumber = Math.min(planDayCount, Math.max(1, diffDays(startDate, currentDateStr) + 1));
   const defaultDayNumber = isDayUnlocked(activeDay?.dayNumber || 1)
     ? (activeDay?.dayNumber || 1)
@@ -75,22 +73,13 @@ export default function Dashboard({ setActiveTab }) {
   const nextDayUnlocked = displayedDay?.dayNumber < planDayCount && isDayUnlocked(displayedDay.dayNumber + 1);
   const displayedDayDate = getDayScheduledDate(displayedDay.dayNumber);
 
-  // Session status helpers for displayed day
-  const getSessionState = (sessionId) => {
-    return sessions[sessionId] || { isCompleted: false };
-  };
+  // Session status helpers for the displayed day
+  const getSessionState = (sessionId) => sessions[sessionId] || { isCompleted: false };
+  const daySessions = Array.isArray(displayedDay.sessions) ? displayedDay.sessions : [];
+  const isDayFullyFinished = daySessions.length > 0
+    && daySessions.every(sess => !!getSessionState(sess.id).isCompleted);
 
-  const isMorningDone = !!getSessionState(`d${displayedDay.dayNumber}_morning`).isCompleted;
-  const isEveningDone = !!getSessionState(`d${displayedDay.dayNumber}_evening`).isCompleted;
-  const isReadingDone = !!getSessionState(`d${displayedDay.dayNumber}_reading`).isCompleted;
-  const isOffhandDone = !!getSessionState(`d${displayedDay.dayNumber}_offhand`).isCompleted;
-
-  const isDayFullyFinished = displayedDay.sessions.every(sess => !!getSessionState(sess.id).isCompleted);
-
-  const morningRecord = getSessionState(`d${displayedDay.dayNumber}_morning`);
-  const eveningRecord = getSessionState(`d${displayedDay.dayNumber}_evening`);
-  const readingRecord = getSessionState(`d${displayedDay.dayNumber}_reading`);
-  const offhandRecord = getSessionState(`d${displayedDay.dayNumber}_offhand`);
+  const selectedSession = daySessions.find(sess => sess.id === selectedSessionId) || daySessions[0] || null;
 
   // Assigned Juz details with exact Arabic opening verse incipits
   const juzDetailsList = getJuzDetails(displayedDay.assignedJuz);
@@ -170,7 +159,7 @@ export default function Dashboard({ setActiveTab }) {
                 <span className="text-base font-bold">{metrics.overallPercentage}%</span>
               </div>
               <div>
-                <div className="text-xl font-extrabold text-white">{metrics.totalSessionsCompleted} <span className="text-xs font-normal text-emerald-200">/ {metrics.totalSessionsTarget || 180}</span></div>
+                <div className="text-xl font-extrabold text-white">{metrics.totalSessionsCompleted} <span className="text-xs font-normal text-emerald-200">/ {metrics.totalSessionsTarget || 0}</span></div>
                 <div className="text-[11px] text-emerald-200 uppercase tracking-wider font-semibold">{t('sessionsCompleted')}</div>
               </div>
             </div>
@@ -192,40 +181,30 @@ export default function Dashboard({ setActiveTab }) {
         </div>
       </div>
 
-      {/* Milestone banner: canonical 18 khatmahs, custom plan 1 Qur'an completion */}
+      {/* Active plan summary */}
       <div className="bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-teal-500/10 dark:from-amber-950/30 dark:via-emerald-950/30 dark:to-teal-950/30 rounded-3xl p-5 border-2 border-amber-300/40 dark:border-amber-700/40 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-xl shadow-md shrink-0">
-            {plan?.planType === 'custom_pages' ? '1×' : '18×'}
+            <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-sm font-bold text-slate-900 dark:text-emerald-100 flex items-center gap-2">
-              {plan?.planType === 'custom_pages' ? (
-                <span>{language === 'ar'
-                  ? `ختمة كاملة للقرآن في ${planDayCount} يوماً بمعدل ${plan?.dailyPages || 0} صفحة يومياً`
-                  : `One complete Qur'an reading in ${planDayCount} days at ${plan?.dailyPages || 0} pages/day`}</span>
-              ) : (
-                <span>{language === 'ar' ? 'إجمالي ختمات القرآن الكريم في البرنامج: 18 ختمة كاملة' : 'Total Qur\'an Completions in 90 Days: 18 Complete Khatmahs'}</span>
-              )}
-              <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
-                {plan?.planType === 'custom_pages' ? '604 pages' : '18 ختمة'}
+            <div className="text-sm font-bold text-slate-900 dark:text-emerald-100 flex flex-wrap items-center gap-2">
+              <span>{describePlan(plan, language)}</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold">
+                {language === 'ar'
+                  ? `${plan?.dailyPages || 0} صفحة/يوم · ${plan?.repetitionsPerPage || 0} تكرار`
+                  : `${plan?.dailyPages || 0} pages/day · ${plan?.repetitionsPerPage || 0}× tikrar`}
               </span>
             </div>
             <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              {plan?.planType === 'custom_pages'
-                ? (language === 'ar'
-                  ? 'تُوزّع صفحات المصحف الـ 604 بالتساوي على أيام خطتك، وتُعرض الصفحات المخصصة لكل يوم في قارئ المصحف أدناه.'
-                  : 'The 604 pages of the Mushaf are distributed evenly across your plan days; each day’s assigned pages are shown in the reader below.')
-                : (language === 'ar'
-                  ? 'المراحل 1–4: 12 ختمة تامة (3 أجزاء صباحاً وتكرارها مساءً) • المرحلة 5: 6 ختمات (5 أجزاء قراءة + جزء عن ظهر قلب غيباً)'
-                  : 'Phases 1–4: 12 Full Khatmahs (3 Juz morning + 3 Juz evening Tikrar) • Phase 5: 6 Khatmahs (5 reading + 1 offhand from pure memory)')}
+              {language === 'ar'
+                ? 'كل يوم جلستان: صباحية ومسائية. عدد خطوات التصفح لكل جلسة = عدد الصفحات × عدد التكرارات.'
+                : 'Every day has two sessions: morning and evening. Pagination steps per session = pages × repetitions.'}
             </div>
           </div>
         </div>
-        <div className="px-4 py-2 rounded-xl bg-amber-500/20 dark:bg-amber-500/30 border border-amber-400/30 text-amber-900 dark:text-amber-200 font-arabic font-bold text-xs tracking-wide shrink-0">
-          {plan?.planType === 'custom_pages'
-            ? (language === 'ar' ? 'ختمة واحدة كاملة' : '1 complete Khatmah')
-            : 'ختم القرآن 18 مرة كاملاً'}
+        <div className="px-4 py-2 rounded-xl bg-amber-500/20 dark:bg-amber-500/30 border border-amber-400/30 text-amber-900 dark:text-amber-200 font-bold text-xs tracking-wide shrink-0">
+          {language === 'ar' ? `${planDayCount} يوماً` : `${planDayCount} days`}
         </div>
       </div>
 
@@ -409,293 +388,119 @@ export default function Dashboard({ setActiveTab }) {
           </div>
         )}
 
-        {/* Session Cards according to 5-Phase Specification */}
-        {displayedDay.phase <= 4 ? (
-          /* PHASES 1 to 4: Two Sessions Daily (3 Juz Morning + 3 Juz Evening Tikrar) */
+        {/* Session cards generated from the active plan (morning + evening) */}
+        {daySessions.length > 0 ? (
           <div className="space-y-4">
-            {displayedDay.dayNumber === 30 && (
-              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center gap-2">
-                <span>🎉</span>
-                <span>{language === 'ar' ? 'إتمام اليوم 30 يُتوّج إكمال 6 ختمات كاملة لكتاب الله (3 صباحاً + 3 مساءً)' : 'Completing Day 30 marks your 6th complete Qur\'an Khatmah of the programme (3 morning + 3 evening Tikrar)!'}</span>
-              </div>
-            )}
-            {displayedDay.dayNumber === 60 && (
-              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center gap-2">
-                <span>🎉</span>
-                <span>{language === 'ar' ? 'إتمام اليوم 60 يُتوّج إكمال 12 ختمة تراكمية كاملة للقرآن الكريم (6 صباحاً + 6 مساءً)' : 'Completing Day 60 marks your 12th cumulative complete Qur\'an Khatmah (6 morning + 6 evening Tikrar)!'}</span>
-              </div>
-            )}
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Morning Card */}
-              <div className={`p-6 rounded-2xl border transition-all ${
-                isMorningDone 
-                  ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-600/60 shadow-sm' 
-                  : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 shadow-xs hover:border-emerald-400'
-              }`}>
-                <div className="flex items-start justify-between gap-4 mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                      isMorningDone ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                    }`}>
-                      <Sun className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        {t('sessionMorning')}
+              {daySessions.map((session) => {
+                const isMorningSession = session.type === 'morning';
+                const SessionIcon = isMorningSession ? Sun : Moon;
+                const sessionRecord = getSessionState(session.id);
+                const isSessionDone = !!sessionRecord.isCompleted;
+                const accent = isMorningSession
+                  ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                  : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300';
+                const buttonClass = isMorningSession
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-teal-600 hover:bg-teal-700';
+                const sessionTitle = language === 'ar' ? session.titleAr : session.titleEn;
+                const sessionPages = language === 'ar'
+                  ? (session.pageLabelAr || displayedDay.pageLabelAr || '')
+                  : (session.pageLabelEn || displayedDay.pageLabelEn || '');
+                const sessionJuz = language === 'ar' ? session.juzLabelAr : session.juzLabelEn;
+                const markLabel = isMorningSession ? t('markMorning') : t('markEvening');
+
+                return (
+                  <div
+                    key={session.id}
+                    className={`p-6 rounded-2xl border transition-all ${
+                      isSessionDone
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-600/60 shadow-sm'
+                        : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 shadow-xs hover:border-emerald-400'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-4 mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+                          isSessionDone ? 'bg-emerald-600 text-white' : accent
+                        }`}>
+                          <SessionIcon className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                            {isMorningSession ? t('morningSession') : t('eveningSession')}
+                          </div>
+                          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                            {sessionTitle || (isMorningSession ? t('sessionMorning') : t('sessionEvening'))}
+                          </h3>
+                        </div>
                       </div>
-                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                        {language === 'ar' ? 'ورد الصباح (3 أجزاء)' : 'Morning Revision (3 Juz)'}
-                      </h3>
+
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                        isSessionDone ? 'bg-emerald-600 text-white' : accent
+                      }`}>
+                        {isSessionDone ? t('completed') : t('pending')}
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-6 space-y-1">
+                      <p>
+                        <strong>{language === 'ar' ? 'الصفحات:' : 'Pages:'}</strong>{' '}
+                        {sessionPages || '—'} {sessionJuz ? `(${sessionJuz})` : ''}
+                      </p>
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                        {language === 'ar'
+                          ? `${session.pageCount || 0} صفحة × ${session.repetitionsPerPage || plan?.repetitionsPerPage || 0} تكرار = ${session.stepCount || 0} خطوة تصفح`
+                          : `${session.pageCount || 0} page${session.pageCount === 1 ? '' : 's'} × ${session.repetitionsPerPage || plan?.repetitionsPerPage || 0} repetition${session.repetitionsPerPage === 1 ? '' : 's'} = ${session.stepCount || 0} pagination steps`}
+                      </p>
+                      {isSessionDone && sessionRecord.completedAt && (
+                        <p className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 pt-1">
+                          <Clock className="w-3.5 h-3.5" />
+                          {t('completedAt')} {new Date(sessionRecord.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ({formatDisplayDate(sessionRecord.completedDate, language)})
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      {isSessionDone ? (
+                        <button
+                          onClick={() => handleUndoSession(displayedDay.dayNumber, session.type)}
+                          className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>{t('undoConfirmation')}</span>
+                        </button>
+                      ) : (
+                        <button
+                          disabled={isFutureDay}
+                          onClick={() => handleMarkSession(displayedDay.dayNumber, session.type)}
+                          className={`flex-1 py-3.5 px-4 rounded-xl ${buttonClass} disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 group transition-all`}
+                        >
+                          <CheckCircle2 className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                          <span>{markLabel}</span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setSelectedSessionId(session.id)}
+                        className={`py-3 px-4 rounded-xl border text-xs font-bold transition-colors ${
+                          selectedSession?.id === session.id
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {language === 'ar' ? 'افتح التكرار' : 'Open Tikrar'}
+                      </button>
                     </div>
                   </div>
-
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                    isMorningDone ? 'bg-emerald-600 text-white' : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
-                  }`}>
-                    {isMorningDone ? t('completed') : t('pending')}
-                  </span>
-                </div>
-
-                <div className="text-xs text-slate-500 dark:text-slate-400 mb-6 space-y-1">
-                  <p><strong>{language === 'ar' ? 'المقدار:' : 'Portion:'}</strong> {language === 'ar' ? displayedDay.juzLabelAr : displayedDay.juzLabelEn} (3 Juz)</p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                    {language === 'ar' ? `الدورة ${displayedDay.cycleNumber} من 3 · اليوم ${displayedDay.dayInCycle} من 5` : `Cycle ${displayedDay.cycleNumber} of 3 · Day ${displayedDay.dayInCycle} of 5`}
-                  </p>
-                  {isMorningDone && morningRecord.completedAt && (
-                    <p className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 pt-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      {t('completedAt')} {new Date(morningRecord.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ({formatDisplayDate(morningRecord.completedDate, language)})
-                    </p>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                <div>
-                  {isMorningDone ? (
-                    <button
-                      onClick={() => handleUndoSession(displayedDay.dayNumber, 'morning')}
-                      className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>{t('undoConfirmation')}</span>
-                    </button>
-                  ) : (
-                    <button
-                      disabled={isFutureDay}
-                      onClick={() => handleMarkSession(displayedDay.dayNumber, 'morning')}
-                      className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 group transition-all"
-                    >
-                      <CheckCircle2 className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                      <span>{t('btnMarkMorning')}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Evening Card (Tikrar) */}
-              <div className={`p-6 rounded-2xl border transition-all ${
-                isEveningDone 
-                  ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-600/60 shadow-sm' 
-                  : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 shadow-xs hover:border-emerald-400'
-              }`}>
-                <div className="flex items-start justify-between gap-4 mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                      isEveningDone ? 'bg-emerald-600 text-white' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-                    }`}>
-                      <Moon className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        {t('sessionEvening')}
-                      </div>
-                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                        {language === 'ar' ? 'ورد المساء (تكرار نفس الـ 3 أجزاء)' : 'Evening Tikrar (Same 3 Juz)'}
-                      </h3>
-                    </div>
-                  </div>
-
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                    isEveningDone ? 'bg-emerald-600 text-white' : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300'
-                  }`}>
-                    {isEveningDone ? t('completed') : t('pending')}
-                  </span>
-                </div>
-
-                <div className="text-xs text-slate-500 dark:text-slate-400 mb-6 space-y-1">
-                  <p><strong>{language === 'ar' ? 'المقدار:' : 'Portion:'}</strong> {language === 'ar' ? displayedDay.juzLabelAr : displayedDay.juzLabelEn} ({language === 'ar' ? 'تكرار نفس الـ 3 أجزاء' : 'Repeat Same 3 Juz'})</p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                    {language === 'ar' ? 'تثبيت ما تمت مراجعته في الصباح' : 'Anchors the portion revised during morning'}
-                  </p>
-                  {isEveningDone && eveningRecord.completedAt && (
-                    <p className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 pt-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      {t('completedAt')} {new Date(eveningRecord.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ({formatDisplayDate(eveningRecord.completedDate, language)})
-                    </p>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                <div>
-                  {isEveningDone ? (
-                    <button
-                      onClick={() => handleUndoSession(displayedDay.dayNumber, 'evening')}
-                      className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>{t('undoConfirmation')}</span>
-                    </button>
-                  ) : (
-                    <button
-                      disabled={isFutureDay}
-                      onClick={() => handleMarkSession(displayedDay.dayNumber, 'evening')}
-                      className="w-full py-3.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 group transition-all"
-                    >
-                      <CheckCircle2 className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                      <span>{t('btnMarkEvening')}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
         ) : (
-          /* PHASE FIVE: Two Sessions Daily (5 Juz Reading Morning + 1 Juz Offhand Evening) */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
-            {/* Morning: 5 Juz Reading Card */}
-            <div className={`p-6 rounded-2xl border transition-all ${
-              isReadingDone 
-                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-600/60 shadow-sm' 
-                : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 shadow-xs hover:border-emerald-400'
-            }`}>
-              <div className="flex items-start justify-between gap-4 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                    isReadingDone ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                  }`}>
-                    <BookOpen className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      {t('sessionReading')}
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                      {language === 'ar' ? 'ورد الصباح: مراجعة 5 أجزاء' : 'Morning: 5-Juz Reading'}
-                    </h3>
-                  </div>
-                </div>
-
-                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                  isReadingDone ? 'bg-emerald-600 text-white' : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
-                }`}>
-                  {isReadingDone ? t('completed') : t('pending')}
-                </span>
-              </div>
-
-              <div className="text-xs text-slate-500 dark:text-slate-400 mb-6 space-y-1">
-                <p><strong>{language === 'ar' ? 'المقدار:' : 'Portion:'}</strong> {language === 'ar' ? displayedDay.sessions[0]?.juzLabelAr : displayedDay.sessions[0]?.juzLabelEn} (5 Juz)</p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                  {language === 'ar' ? `دورة المراجعة ${displayedDay.cycleNumber} من 5 · مساهمة في الختمات 3–7` : `Reading Cycle ${displayedDay.cycleNumber} of 5 · Contributes to Khatmahs #3–7`}
-                </p>
-                {isReadingDone && readingRecord.completedAt && (
-                  <p className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 pt-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    {t('completedAt')} {new Date(readingRecord.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ({formatDisplayDate(readingRecord.completedDate, language)})
-                  </p>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div>
-                {isReadingDone ? (
-                  <button
-                    onClick={() => handleUndoSession(displayedDay.dayNumber, 'reading')}
-                    className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{t('undoConfirmation')}</span>
-                  </button>
-                ) : (
-                  <button
-                    disabled={isFutureDay}
-                    onClick={() => handleMarkSession(displayedDay.dayNumber, 'reading')}
-                    className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 group transition-all"
-                  >
-                    <CheckCircle2 className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                    <span>{t('btnMarkReading')}</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Evening: 1 Juz Offhand (From Memory) Card */}
-            <div className={`p-6 rounded-2xl border transition-all ${
-              isOffhandDone 
-                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-600/60 shadow-sm' 
-                : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 shadow-xs hover:border-emerald-400'
-            }`}>
-              <div className="flex items-start justify-between gap-4 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                    isOffhandDone ? 'bg-emerald-600 text-white' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-                  }`}>
-                    <Moon className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      {t('sessionOffhand')}
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                      {language === 'ar' ? 'ورد المساء: عن ظهر قلب' : 'Evening: 1-Juz Offhand'}
-                    </h3>
-                  </div>
-                </div>
-
-                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                  isOffhandDone ? 'bg-emerald-600 text-white' : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300'
-                }`}>
-                  {isOffhandDone ? t('completed') : t('pending')}
-                </span>
-              </div>
-
-              <div className="text-xs text-slate-500 dark:text-slate-400 mb-6 space-y-1">
-                <p><strong>{language === 'ar' ? 'المقدار:' : 'Portion:'}</strong> {language === 'ar' ? displayedDay.sessions[1]?.juzLabelAr : displayedDay.sessions[1]?.juzLabelEn} ({language === 'ar' ? 'غيباً عن ظهر قلب بلا نظر' : 'Recited purely from memory'})</p>
-                <p className="text-[11px] text-indigo-700 dark:text-indigo-300 font-medium">
-                  {language === 'ar' ? 'يكتمل به ختم المصحف غيباً بالكامل (الختمة #8)' : 'Completes your 8th Khatmah purely from memory'}
-                </p>
-                {isOffhandDone && offhandRecord.completedAt && (
-                  <p className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 pt-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    {t('completedAt')} {new Date(offhandRecord.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ({formatDisplayDate(offhandRecord.completedDate, language)})
-                  </p>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div>
-                {isOffhandDone ? (
-                  <button
-                    onClick={() => handleUndoSession(displayedDay.dayNumber, 'offhand')}
-                    className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{t('undoConfirmation')}</span>
-                  </button>
-                ) : (
-                  <button
-                    disabled={isFutureDay}
-                    onClick={() => handleMarkSession(displayedDay.dayNumber, 'offhand')}
-                    className="w-full py-3.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 group transition-all"
-                  >
-                    <CheckCircle2 className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                    <span>{t('btnMarkOffhand')}</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
+          <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
+            {language === 'ar'
+              ? 'لا توجد جلسات مخصصة لهذا اليوم.'
+              : 'No sessions are assigned for this day.'}
           </div>
         )}
 
@@ -716,25 +521,54 @@ export default function Dashboard({ setActiveTab }) {
           </div>
         )}
 
-        {/* Actual Uthmani Mushaf reading (assigned pages for the selected day) */}
-        {displayedDay?.assignedPages?.length > 0 && (
+        {/* Mushaf reader for the selected morning/evening session */}
+        {(selectedSession?.assignedPages?.length > 0 || displayedDay?.assignedPages?.length > 0) && (
           <div className="pt-5 mt-5 border-t border-slate-100 dark:border-slate-800 space-y-3">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
                 <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {language === 'ar' ? 'اقرأ من المصحف (الرسم العثماني)' : 'Read from the Mushaf (Uthmani Script)'}
+                  {language === 'ar' ? 'اقرأ من المصحف مع التكرار' : 'Read from the Mushaf with Tikrar'}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {language === 'ar'
-                    ? `صفحات اليوم: ${displayedDay.pageLabelAr || ''} — اقرأها ثم علّم اليوم كمكتمل.`
-                    : `Today's assigned pages: ${displayedDay.pageLabelEn || ''}. Read them, then mark the day as completed.`}
+                    ? 'اختر الجلسة، ثم تابع التكرار صفحة بصفحة قبل الانتقال للصفحة التالية.'
+                    : 'Choose a session, then follow the repetitions page by page before moving to the next page.'}
                 </p>
               </div>
               <div className="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                {displayedDay.assignedPages.length} {language === 'ar' ? 'صفحة' : (displayedDay.assignedPages.length === 1 ? 'page' : 'pages')}
+                {selectedSession?.stepCount || 0} {language === 'ar' ? 'خطوة تصفح' : 'pagination steps'}
               </div>
             </div>
-            <MushafReader pages={displayedDay.assignedPages} language={language} />
+
+            {daySessions.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {daySessions.map((session) => {
+                  const isMorningTab = session.type === 'morning';
+                  const isActiveTab = selectedSession?.id === session.id;
+                  return (
+                    <button
+                      key={session.id}
+                      onClick={() => setSelectedSessionId(session.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors flex items-center gap-1.5 ${
+                        isActiveTab
+                          ? 'border-emerald-500 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {isMorningTab ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                      <span>{isMorningTab ? t('morningSession') : t('eveningSession')}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <MushafReader
+              pages={selectedSession?.assignedPages || displayedDay.assignedPages}
+              repetitionsPerPage={selectedSession?.repetitionsPerPage || plan?.repetitionsPerPage || 5}
+              sessionType={selectedSession?.type || 'morning'}
+              language={language}
+            />
           </div>
         )}
 
@@ -745,9 +579,7 @@ export default function Dashboard({ setActiveTab }) {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {plan?.planType === 'custom_pages'
-                ? (language === 'ar' ? `خارطة خطة القراءة (${planDayCount} يوماً)` : `Reading Plan Map (${planDayCount} days)`)
-                : (language === 'ar' ? "خارطة الـ 90 يوماً" : "90-Day Revision Map")}
+              {language === 'ar' ? `خارطة خطة القراءة (${planDayCount} يوماً)` : `Reading Plan Map (${planDayCount} days)`}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {language === 'ar'

@@ -5,16 +5,27 @@ const AuthContext = createContext(null);
 export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null);
   const [token, setToken] = useState(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('thabat_token') || null;
     }
     return null;
   });
+  const [currentUser, setCurrentUser] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem('thabat_user');
+        return cached ? JSON.parse(cached) : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
   const [loading, setLoading] = useState(true);
 
-  // Authenticate token on mount
+  // Refresh the cached session in the background. A failed validation must
+  // never sign the user out — only an explicit logout does that.
   useEffect(() => {
     if (!token) {
       setLoading(false);
@@ -25,25 +36,38 @@ export function AuthProvider({ children }) {
       headers: { 'Authorization': `Bearer ${token}` }
     })
       .then(res => {
-        if (!res.ok) throw new Error("Session invalid");
+        if (!res.ok) throw new Error("Session could not be refreshed");
         return res.json();
       })
       .then(data => {
-        setCurrentUser(data.user);
+        if (data.user) {
+          setCurrentUser(data.user);
+          localStorage.setItem('thabat_user', JSON.stringify(data.user));
+        }
       })
       .catch(() => {
-        logout();
+        // Keep the cached user and token so transient network or server errors
+        // do not interrupt the participant's session.
       })
       .finally(() => {
         setLoading(false);
       });
   }, [token]);
 
-  const login = async (fullName, email) => {
+  const persistSession = (nextToken, user) => {
+    setToken(nextToken);
+    setCurrentUser(user);
+    localStorage.setItem('thabat_token', nextToken);
+    if (user) {
+      localStorage.setItem('thabat_user', JSON.stringify(user));
+    }
+  };
+
+  const login = async (email) => {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName, email })
+      body: JSON.stringify({ email })
     });
 
     const data = await res.json();
@@ -81,9 +105,7 @@ export function AuthProvider({ children }) {
       throw new Error(data.error || "Verification failed");
     }
 
-    setToken(data.token);
-    setCurrentUser(data.user);
-    localStorage.setItem('thabat_token', data.token);
+    persistSession(data.token, data.user);
     return data.user;
   };
 
@@ -115,9 +137,7 @@ export function AuthProvider({ children }) {
       throw new Error(data.error || "Administrator login failed");
     }
 
-    setToken(data.token);
-    setCurrentUser(data.user);
-    localStorage.setItem('thabat_token', data.token);
+    persistSession(data.token, data.user);
     return data.user;
   };
 
@@ -173,6 +193,7 @@ export function AuthProvider({ children }) {
     setToken(null);
     setCurrentUser(null);
     localStorage.removeItem('thabat_token');
+    localStorage.removeItem('thabat_user');
   };
 
   const refreshUser = async () => {
@@ -183,7 +204,10 @@ export function AuthProvider({ children }) {
       });
       if (res.ok) {
         const data = await res.json();
-        setCurrentUser(data.user);
+        if (data.user) {
+          setCurrentUser(data.user);
+          localStorage.setItem('thabat_user', JSON.stringify(data.user));
+        }
         return data.user;
       }
     } catch (e) {

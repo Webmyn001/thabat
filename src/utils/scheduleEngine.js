@@ -1,9 +1,14 @@
 /**
  * THABĀT – Schedule Engine
  *
- * Supports two plan types:
- *  - canonical90: the original fixed 90-day / 180-session revision programme
- *  - custom_pages: a flexible daily-page plan (user picks pages/day, duration auto-calculated)
+ * The active plan is always custom_pages: the participant chooses pages/day and
+ * repetitions/page, and the duration is derived from the 604-page Mushaf.
+ * Legacy canonical90 records are mapped to the active plan internally so the
+ * retired schedule is never shown to a participant.
+ *
+ * Each plan day is split into a morning and an evening session. The
+ * Mushaf reader expands every assigned page into `repetitionsPerPage` steps so
+ * the user sees "1st time, 2nd time..." before moving to the next page.
  *
  * The Qur'an is 604 pages in the standard Madani (Uthmani) mushaf.
  */
@@ -14,6 +19,11 @@ export const TOTAL_QURAN_PAGES = 604;
 export const DEFAULT_DAILY_PAGES = 10;
 export const MIN_DAILY_PAGES = 1;
 export const MAX_DAILY_PAGES = 60;
+export const DEFAULT_REPETITIONS_PER_PAGE = 5;
+export const MIN_REPETITIONS_PER_PAGE = 1;
+export const MAX_REPETITIONS_PER_PAGE = 20;
+export const DEFAULT_PLAN_DAYS = Math.ceil(TOTAL_QURAN_PAGES / DEFAULT_DAILY_PAGES);
+export const DEFAULT_CERTIFICATE_SESSIONS = DEFAULT_PLAN_DAYS * 2;
 
 // Standard Madani mushaf: starting page for each juz (1-indexed)
 export const JUZ_START_PAGES = [
@@ -60,34 +70,60 @@ export function normalizeDailyPages(value) {
   return int;
 }
 
-export function getPlanConfig(enrolmentOrPlan = {}) {
-  const planType = enrolmentOrPlan?.planType === 'custom_pages' ? 'custom_pages' : 'canonical90';
-  if (planType === 'custom_pages') {
-    const dailyPages = normalizeDailyPages(enrolmentOrPlan.dailyPages) || DEFAULT_DAILY_PAGES;
-    const totalDays = Math.ceil(TOTAL_QURAN_PAGES / dailyPages);
-    return { planType: 'custom_pages', dailyPages, totalDays, totalPages: TOTAL_QURAN_PAGES };
+export function normalizeRepetitionsPerPage(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const int = Math.round(n);
+  if (int < MIN_REPETITIONS_PER_PAGE || int > MAX_REPETITIONS_PER_PAGE) return null;
+  return int;
+}
+
+export function formatRepetitionLabel(repetition, lang = 'en') {
+  const n = Math.max(1, Number(repetition) || 1);
+  if (lang === 'ar') {
+    const arabicOrdinals = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة'];
+    return `المرة ${arabicOrdinals[n - 1] || n}`;
   }
-  return { planType: 'canonical90', dailyPages: null, totalDays: 90, totalPages: TOTAL_QURAN_PAGES };
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th time`;
+  const suffix = n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th';
+  return `${n}${suffix} time`;
+}
+
+export function getPlanConfig(enrolmentOrPlan = {}) {
+  // Even a stored legacy plan is resolved to the active flexible plan. This
+  // keeps old accounts working without ever rendering the retired schedule.
+  const dailyPages = normalizeDailyPages(enrolmentOrPlan?.dailyPages) || DEFAULT_DAILY_PAGES;
+  const repetitionsPerPage = normalizeRepetitionsPerPage(enrolmentOrPlan?.repetitionsPerPage)
+    || DEFAULT_REPETITIONS_PER_PAGE;
+  const totalDays = Math.ceil(TOTAL_QURAN_PAGES / dailyPages);
+
+  return {
+    planType: 'custom_pages',
+    dailyPages,
+    repetitionsPerPage,
+    sessionsPerDay: 2,
+    totalDays,
+    totalPages: TOTAL_QURAN_PAGES,
+  };
 }
 
 export function describePlan(plan, lang = 'en') {
   const cfg = getPlanConfig(plan);
-  if (cfg.planType === 'custom_pages') {
-    if (lang === 'ar') return `خطة مخصصة: ${cfg.dailyPages} صفحة يومياً (${cfg.totalDays} يوماً)`;
-    return `Custom plan: ${cfg.dailyPages} page${cfg.dailyPages === 1 ? '' : 's'} per day (${cfg.totalDays} days)`;
+  if (lang === 'ar') {
+    return `خطة مرنة: ${cfg.dailyPages} صفحة يومياً، تُقرأ صباحاً ومساءً، مع ${cfg.repetitionsPerPage} تكرار للصفحة (${cfg.totalDays} يوماً)`;
   }
-  return lang === 'ar' ? 'برنامج 90 يوماً (الخطة الكلاسيكية)' : '90-Day Programme (Classic plan)';
+  return `Flexible plan: ${cfg.dailyPages} page${cfg.dailyPages === 1 ? '' : 's'}/day, morning + evening, ${cfg.repetitionsPerPage} repetition${cfg.repetitionsPerPage === 1 ? '' : 's'} per page (${cfg.totalDays} days)`;
 }
 
-function buildCustomPagesProgram(dailyPages) {
-  const pagesPerDay = normalizeDailyPages(dailyPages) || DEFAULT_DAILY_PAGES;
+function buildCustomPagesProgram(dailyPagesInput, repetitionsInput) {
+  const pagesPerDay = normalizeDailyPages(dailyPagesInput) || DEFAULT_DAILY_PAGES;
+  const repetitionsPerPage = normalizeRepetitionsPerPage(repetitionsInput) || DEFAULT_REPETITIONS_PER_PAGE;
   const totalDays = Math.ceil(TOTAL_QURAN_PAGES / pagesPerDay);
   const days = [];
 
-  for (let dayNumber = 1; dayNumber <= totalDays; dayNumber++) {
-    const startPage = (dayNumber - 1) * pagesPerDay + 1;
-    const endPage = Math.min(dayNumber * pagesPerDay, TOTAL_QURAN_PAGES);
-    const pageCount = endPage - startPage + 1;
+  const buildSession = (dayNumber, type, startPage, endPage) => {
+    const pageCount = Math.max(1, endPage - startPage + 1);
     const assignedPages = [];
     for (let p = startPage; p <= endPage; p++) assignedPages.push(p);
     const juzList = getJuzRangeForPages(startPage, endPage);
@@ -95,13 +131,18 @@ function buildCustomPagesProgram(dailyPages) {
     const juzLabelAr = juzList.length === 1 ? `الجزء ${juzList[0]}` : `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`;
     const pageLabelEn = formatPageRange(startPage, endPage, 'en');
     const pageLabelAr = formatPageRange(startPage, endPage, 'ar');
+    const isMorning = type === 'morning';
 
-    const session = {
-      id: `d${dayNumber}_reading`,
+    return {
+      id: `d${dayNumber}_${type}`,
       dayNumber,
-      type: 'reading',
-      titleEn: `Daily Reading (${pageCount} page${pageCount === 1 ? '' : 's'})`,
-      titleAr: `الورد اليومي (${pageCount} صفحة)`,
+      type,
+      titleEn: isMorning
+        ? `Morning Reading (${pageCount} page${pageCount === 1 ? '' : 's'} × ${repetitionsPerPage})`
+        : `Evening Tikrar (${pageCount} page${pageCount === 1 ? '' : 's'} × ${repetitionsPerPage})`,
+      titleAr: isMorning
+        ? `ورد الصباح (${pageCount} صفحة × ${repetitionsPerPage})`
+        : `تكرار المساء (${pageCount} صفحة × ${repetitionsPerPage})`,
       assignedJuz: juzList,
       juzLabelEn,
       juzLabelAr,
@@ -111,309 +152,65 @@ function buildCustomPagesProgram(dailyPages) {
       pageCount,
       pageLabelEn,
       pageLabelAr,
+      repetitionsPerPage,
+      stepCount: pageCount * repetitionsPerPage,
     };
+  };
+
+  for (let dayNumber = 1; dayNumber <= totalDays; dayNumber++) {
+    const dayStart = (dayNumber - 1) * pagesPerDay + 1;
+    const dayEnd = Math.min(dayNumber * pagesPerDay, TOTAL_QURAN_PAGES);
+    const dayPageCount = dayEnd - dayStart + 1;
+    const morningCount = Math.ceil(dayPageCount / 2);
+    const morningEnd = dayStart + morningCount - 1;
+    // A one-page day still gets two sessions; the evening session reviews the
+    // same page so the morning/evening discipline is preserved.
+    const eveningStart = dayPageCount > 1 ? morningEnd + 1 : dayStart;
+
+    const morningSession = buildSession(dayNumber, 'morning', dayStart, morningEnd);
+    const eveningSession = buildSession(dayNumber, 'evening', eveningStart, dayEnd);
+
+    const assignedPages = [];
+    for (let p = dayStart; p <= dayEnd; p++) assignedPages.push(p);
+    const juzList = getJuzRangeForPages(dayStart, dayEnd);
+    const juzLabelEn = juzList.length === 1 ? `Juz ${juzList[0]}` : `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`;
+    const juzLabelAr = juzList.length === 1 ? `الجزء ${juzList[0]}` : `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`;
+    const pageLabelEn = formatPageRange(dayStart, dayEnd, 'en');
+    const pageLabelAr = formatPageRange(dayStart, dayEnd, 'ar');
 
     days.push({
       dayNumber,
       phase: 1,
-      phaseTitleEn: `Custom Qur'an Reading Plan (${pagesPerDay} page${pagesPerDay === 1 ? '' : 's'}/day)`,
-      phaseTitleAr: `خطة قراءة مخصصة (${pagesPerDay} صفحة يومياً)`,
-      phaseShortEn: 'Custom Plan',
-      phaseShortAr: 'خطة مخصصة',
+      phaseTitleEn: `Flexible reading plan (${pagesPerDay} pages/day × ${repetitionsPerPage} repetitions)`,
+      phaseTitleAr: `خطة قراءة مرنة (${pagesPerDay} صفحة يومياً × ${repetitionsPerPage} تكرار)`,
+      phaseShortEn: 'Reading Plan',
+      phaseShortAr: 'خطة القراءة',
       cycleNumber: 1,
       totalCyclesInPhase: 1,
       dayInCycle: dayNumber,
       cycleLength: totalDays,
+      isFlexiblePlan: true,
       assignedJuz: juzList,
       juzLabelEn,
       juzLabelAr,
       assignedPages,
-      startPage,
-      endPage,
-      pageCount,
+      startPage: dayStart,
+      endPage: dayEnd,
+      pageCount: dayPageCount,
       pageLabelEn,
       pageLabelAr,
-      sessions: [session],
+      repetitionsPerPage,
+      sessions: [morningSession, eveningSession],
     });
   }
 
   return days;
 }
 
-// ---------------------------------------------------------------------------
-// Canonical 90-day program (legacy / original)
-// ---------------------------------------------------------------------------
-function generateCanonicalProgram() {
-  const days = [];
-
-  const firstHalfPatterns = [
-    [1, 2, 3],
-    [4, 5, 6],
-    [7, 8, 9],
-    [10, 11, 12],
-    [13, 14, 15]
-  ];
-
-  const secondHalfPatterns = [
-    [16, 17, 18],
-    [19, 20, 21],
-    [22, 23, 24],
-    [25, 26, 27],
-    [28, 29, 30]
-  ];
-
-  // PHASE 1: Days 1 to 15
-  for (let dayNumber = 1; dayNumber <= 15; dayNumber++) {
-    const cycleIndex = Math.floor((dayNumber - 1) / 5) + 1;
-    const dayInCycle = ((dayNumber - 1) % 5) + 1;
-    const juzList = firstHalfPatterns[dayInCycle - 1];
-
-    days.push({
-      dayNumber,
-      phase: 1,
-      phaseTitleEn: "Phase One: Days 1–15 (Juz 1–15 First Pass)",
-      phaseTitleAr: "المرحلة الأولى: الأيام 1–15 (الأجزاء 1–15 الجولة الأولى)",
-      phaseShortEn: "Phase 1",
-      phaseShortAr: "المرحلة 1",
-      cycleNumber: cycleIndex,
-      totalCyclesInPhase: 3,
-      dayInCycle,
-      cycleLength: 5,
-      assignedJuz: juzList,
-      juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-      juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`,
-      sessions: [
-        {
-          id: `d${dayNumber}_morning`,
-          dayNumber,
-          type: "morning",
-          titleEn: "Morning Revision (3 Juz)",
-          titleAr: "ورد الصباح (3 أجزاء)",
-          assignedJuz: juzList,
-          juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`
-        },
-        {
-          id: `d${dayNumber}_evening`,
-          dayNumber,
-          type: "evening",
-          titleEn: "Evening Tikrar (Same 3 Juz)",
-          titleAr: "تكرار المساء (نفس الـ 3 أجزاء)",
-          assignedJuz: juzList,
-          juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`
-        }
-      ]
-    });
-  }
-
-  // PHASE 2: Days 16 to 30
-  for (let dayNumber = 16; dayNumber <= 30; dayNumber++) {
-    const dayOffset = dayNumber - 16;
-    const cycleIndex = Math.floor(dayOffset / 5) + 1;
-    const dayInCycle = (dayOffset % 5) + 1;
-    const juzList = secondHalfPatterns[dayInCycle - 1];
-
-    days.push({
-      dayNumber,
-      phase: 2,
-      phaseTitleEn: "Phase Two: Days 16–30 (Juz 16–30 First Pass)",
-      phaseTitleAr: "المرحلة الثانية: الأيام 16–30 (الأجزاء 16–30 الجولة الأولى)",
-      phaseShortEn: "Phase 2",
-      phaseShortAr: "المرحلة 2",
-      cycleNumber: cycleIndex,
-      totalCyclesInPhase: 3,
-      dayInCycle,
-      cycleLength: 5,
-      assignedJuz: juzList,
-      juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-      juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`,
-      sessions: [
-        {
-          id: `d${dayNumber}_morning`,
-          dayNumber,
-          type: "morning",
-          titleEn: "Morning Revision (3 Juz)",
-          titleAr: "ورد الصباح (3 أجزاء)",
-          assignedJuz: juzList,
-          juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`
-        },
-        {
-          id: `d${dayNumber}_evening`,
-          dayNumber,
-          type: "evening",
-          titleEn: "Evening Tikrar (Same 3 Juz)",
-          titleAr: "تكرار المساء (نفس الـ 3 أجزاء)",
-          assignedJuz: juzList,
-          juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`
-        }
-      ]
-    });
-  }
-
-  // PHASE 3: Days 31 to 45
-  for (let dayNumber = 31; dayNumber <= 45; dayNumber++) {
-    const dayOffset = dayNumber - 31;
-    const cycleIndex = Math.floor(dayOffset / 5) + 1;
-    const dayInCycle = (dayOffset % 5) + 1;
-    const juzList = firstHalfPatterns[dayInCycle - 1];
-
-    days.push({
-      dayNumber,
-      phase: 3,
-      phaseTitleEn: "Phase Three: Days 31–45 (Juz 1–15 Second Pass)",
-      phaseTitleAr: "المرحلة الثالثة: الأيام 31–45 (الأجزاء 1–15 الجولة الثانية)",
-      phaseShortEn: "Phase 3",
-      phaseShortAr: "المرحلة 3",
-      cycleNumber: cycleIndex,
-      totalCyclesInPhase: 3,
-      dayInCycle,
-      cycleLength: 5,
-      assignedJuz: juzList,
-      juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-      juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`,
-      sessions: [
-        {
-          id: `d${dayNumber}_morning`,
-          dayNumber,
-          type: "morning",
-          titleEn: "Morning Revision (3 Juz)",
-          titleAr: "ورد الصباح (3 أجزاء)",
-          assignedJuz: juzList,
-          juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`
-        },
-        {
-          id: `d${dayNumber}_evening`,
-          dayNumber,
-          type: "evening",
-          titleEn: "Evening Tikrar (Same 3 Juz)",
-          titleAr: "تكرار المساء (نفس الـ 3 أجزاء)",
-          assignedJuz: juzList,
-          juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`
-        }
-      ]
-    });
-  }
-
-  // PHASE 4: Days 46 to 60
-  for (let dayNumber = 46; dayNumber <= 60; dayNumber++) {
-    const dayOffset = dayNumber - 46;
-    const cycleIndex = Math.floor(dayOffset / 5) + 1;
-    const dayInCycle = (dayOffset % 5) + 1;
-    const juzList = secondHalfPatterns[dayInCycle - 1];
-
-    days.push({
-      dayNumber,
-      phase: 4,
-      phaseTitleEn: "Phase Four: Days 46–60 (Juz 16–30 Second Pass)",
-      phaseTitleAr: "المرحلة الرابعة: الأيام 46–60 (الأجزاء 16–30 الجولة الثانية)",
-      phaseShortEn: "Phase 4",
-      phaseShortAr: "المرحلة 4",
-      cycleNumber: cycleIndex,
-      totalCyclesInPhase: 3,
-      dayInCycle,
-      cycleLength: 5,
-      assignedJuz: juzList,
-      juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-      juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`,
-      sessions: [
-        {
-          id: `d${dayNumber}_morning`,
-          dayNumber,
-          type: "morning",
-          titleEn: "Morning Revision (3 Juz)",
-          titleAr: "ورد الصباح (3 أجزاء)",
-          assignedJuz: juzList,
-          juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`
-        },
-        {
-          id: `d${dayNumber}_evening`,
-          dayNumber,
-          type: "evening",
-          titleEn: "Evening Tikrar (Same 3 Juz)",
-          titleAr: "تكرار المساء (نفس الـ 3 أجزاء)",
-          assignedJuz: juzList,
-          juzLabelEn: `Juz ${juzList[0]}–${juzList[juzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${juzList[0]}–${juzList[juzList.length - 1]}`
-        }
-      ]
-    });
-  }
-
-  // PHASE 5: Days 61 to 90
-  const readingPatterns = [
-    [1, 2, 3, 4, 5],
-    [6, 7, 8, 9, 10],
-    [11, 12, 13, 14, 15],
-    [16, 17, 18, 19, 20],
-    [21, 22, 23, 24, 25],
-    [26, 27, 28, 29, 30]
-  ];
-
-  for (let dayNumber = 61; dayNumber <= 90; dayNumber++) {
-    const dayOffset = dayNumber - 61;
-    const cycleIndex = Math.floor(dayOffset / 6) + 1;
-    const dayInCycle = (dayOffset % 6) + 1;
-    const readingJuzList = readingPatterns[dayInCycle - 1];
-    const offhandJuz = dayOffset + 1;
-
-    days.push({
-      dayNumber,
-      phase: 5,
-      phaseTitleEn: "Phase Five: 5 Juz Reading + 1 Juz Offhand Daily",
-      phaseTitleAr: "المرحلة الخامسة: 5 أجزاء قراءة + جزء غيباً يومياً",
-      phaseShortEn: "Phase 5",
-      phaseShortAr: "المرحلة 5",
-      cycleNumber: cycleIndex,
-      totalCyclesInPhase: 5,
-      dayInCycle,
-      cycleLength: 6,
-      assignedJuz: readingJuzList,
-      offhandJuz,
-      juzLabelEn: `Reading: Juz ${readingJuzList[0]}–${readingJuzList[readingJuzList.length - 1]} | Offhand: Juz ${offhandJuz}`,
-      juzLabelAr: `قراءة: الأجزاء ${readingJuzList[0]}–${readingJuzList[readingJuzList.length - 1]} | غيباً: الجزء ${offhandJuz}`,
-      sessions: [
-        {
-          id: `d${dayNumber}_reading`,
-          dayNumber,
-          type: "reading",
-          titleEn: "Morning: 5-Juz Reading",
-          titleAr: "الصباح: قراءة 5 أجزاء",
-          assignedJuz: readingJuzList,
-          juzLabelEn: `Juz ${readingJuzList[0]}–${readingJuzList[readingJuzList.length - 1]}`,
-          juzLabelAr: `الأجزاء ${readingJuzList[0]}–${readingJuzList[readingJuzList.length - 1]}`
-        },
-        {
-          id: `d${dayNumber}_offhand`,
-          dayNumber,
-          type: "offhand",
-          titleEn: "Evening: 1-Juz Offhand (From Memory)",
-          titleAr: "المساء: جزء غيباً (عن ظهر قلب)",
-          assignedJuz: [offhandJuz],
-          juzLabelEn: `Juz ${offhandJuz}`,
-          juzLabelAr: `الجزء ${offhandJuz}`
-        }
-      ]
-    });
-  }
-
-  return days;
-}
-
-export const CANONICAL_PROGRAM = generateCanonicalProgram();
-export const ALL_SESSIONS_LIST = CANONICAL_PROGRAM.flatMap(d => d.sessions);
-export const TOTAL_PROGRAM_SESSIONS = ALL_SESSIONS_LIST.length; // 180
-export const TOTAL_QURAN_COMPLETIONS = 18;
 
 export function getProgramDays(planOrEnrolment) {
   const cfg = getPlanConfig(planOrEnrolment);
-  if (cfg.planType === 'custom_pages') return buildCustomPagesProgram(cfg.dailyPages);
-  return CANONICAL_PROGRAM;
+  return buildCustomPagesProgram(cfg.dailyPages, cfg.repetitionsPerPage);
 }
 
 export function getAllSessions(planOrEnrolment) {
@@ -430,7 +227,6 @@ export function getProgramMeta(planOrEnrolment) {
     sessions,
     totalSessions: sessions.length,
     totalDays: days.length,
-    isCanonical: cfg.planType === 'canonical90',
   };
 }
 
@@ -498,11 +294,11 @@ export function getJuzDetails(juzNumbers) {
 
 /**
  * Calculate completion score & honour grade for certificate.
- * Backward compatible: if target args omitted, assumes canonical 180 sessions.
+ * If target arguments are omitted, the active default flexible plan is used.
  */
-export function calculateCertificateScore(totalCompletedSessions, missedDaysCount, totalSessionsTarget = TOTAL_PROGRAM_SESSIONS, totalDays = 90) {
-  const target = Math.max(1, Number(totalSessionsTarget) || TOTAL_PROGRAM_SESSIONS);
-  const planDays = Math.max(1, Number(totalDays) || 90);
+export function calculateCertificateScore(totalCompletedSessions, missedDaysCount, totalSessionsTarget = DEFAULT_CERTIFICATE_SESSIONS, totalDays = DEFAULT_PLAN_DAYS) {
+  const target = Math.max(1, Number(totalSessionsTarget) || DEFAULT_CERTIFICATE_SESSIONS);
+  const planDays = Math.max(1, Number(totalDays) || DEFAULT_PLAN_DAYS);
   const isEligible = totalCompletedSessions >= target;
   if (!isEligible) {
     return {
@@ -513,8 +309,8 @@ export function calculateCertificateScore(totalCompletedSessions, missedDaysCoun
     };
   }
 
-  // Consistency penalty scales to plan length (90-day plan keeps the original feel).
-  const penaltyPerMiss = 1.5 * (90 / planDays);
+  // Consistency penalty scales to the participant's plan length.
+  const penaltyPerMiss = 1.5 * (DEFAULT_PLAN_DAYS / planDays);
   let score = 100 - (missedDaysCount * penaltyPerMiss);
   score = Math.max(75, Math.min(100, Math.round(score)));
 
@@ -548,14 +344,18 @@ export function calculateCertificateScore(totalCompletedSessions, missedDaysCoun
 
 /**
  * Full schedule metrics calculation.
- * planOrEnrolment is optional (defaults to canonical 90-day plan).
+ * planOrEnrolment is optional (defaults to the active flexible plan).
  */
 export function calculateScheduleMetrics(startDateStr, sessionsMap = {}, todayDateStr = formatDate(new Date()), planOrEnrolment = null) {
   if (!startDateStr) {
     startDateStr = todayDateStr;
   }
 
-  const meta = getProgramMeta(planOrEnrolment || { planType: 'canonical90' });
+  const meta = getProgramMeta(planOrEnrolment || {
+    planType: 'custom_pages',
+    dailyPages: DEFAULT_DAILY_PAGES,
+    repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+  });
   const programDays = meta.days;
   const totalDays = meta.totalDays;
   const totalSessionsTarget = meta.totalSessions;
@@ -610,6 +410,9 @@ export function calculateScheduleMetrics(startDateStr, sessionsMap = {}, todayDa
 
   // Elapsed calendar days
   const elapsedDaysSinceStart = Math.max(0, diffDays(startDateStr, todayDateStr));
+  const sessionsPerDay = Math.max(1, Number(meta.sessionsPerDay) || 2);
+  const elapsedCalendarDays = todayDateStr < startDateStr ? 0 : elapsedDaysSinceStart + 1;
+  const expectedSessionsToDate = Math.min(totalSessionsTarget, elapsedCalendarDays * sessionsPerDay);
   let missedDaysCount = 0;
   const calendarDaysLog = [];
 
@@ -693,6 +496,9 @@ export function calculateScheduleMetrics(startDateStr, sessionsMap = {}, todayDa
   }
 
   const overallPercentage = Math.min(100, Math.round((totalSessionsCompleted / totalSessionsTarget) * 100));
+  const consistencyPercent = expectedSessionsToDate > 0
+    ? Math.min(100, Math.round((totalSessionsCompleted / expectedSessionsToDate) * 100))
+    : 0;
 
   // Juz revision count map
   const juzCountMap = {};
@@ -723,11 +529,14 @@ export function calculateScheduleMetrics(startDateStr, sessionsMap = {}, todayDa
   return {
     planType: meta.planType,
     dailyPages: meta.dailyPages,
+    repetitionsPerPage: meta.repetitionsPerPage,
     totalDays,
     activeDay,
     isAllCompleted,
     totalSessionsCompleted,
     totalSessionsTarget,
+    expectedSessionsToDate,
+    consistencyPercent,
     fullyCompletedDays,
     partiallyCompletedDays,
     missedDaysCount,

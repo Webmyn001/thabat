@@ -96,8 +96,8 @@ export default function CertificateView() {
 
   const isEligible = isAdmin
     ? true
-    : (eligibilityData ? eligibilityData.isEligible : metrics.totalSessionsCompleted >= (metrics.totalSessionsTarget || 180));
-  const remainingSessions = Math.max(0, (metrics.totalSessionsTarget || 180) - metrics.totalSessionsCompleted);
+    : (eligibilityData ? eligibilityData.isEligible : metrics.totalSessionsCompleted >= (metrics.totalSessionsTarget || 0));
+  const remainingSessions = Math.max(0, (metrics.totalSessionsTarget || 0) - metrics.totalSessionsCompleted);
 
   return (
     <div className="space-y-8 pb-16 print:space-y-0 print:pb-0">
@@ -110,9 +110,9 @@ export default function CertificateView() {
             <span>{t('certTitle')}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {language === 'ar' 
-              ? "شهادة رسمية توثق إتمام متطلبات برنامج ثبات الـ 90 يوماً ومعدل المواظبة والتقدير النهائي."
-              : "Official certificate confirming completion of the 90-day programme, your consistency score, and your final grade."}
+            {language === 'ar'
+              ? "شهادة رسمية توثق إتمام خطتك المسجلة لقراءة القرآن الكريم ومعدل المواظبة والتقدير النهائي."
+              : "Official certificate confirming completion of your registered Qur'an reading plan, your consistency score, and your final grade."}
           </p>
         </div>
 
@@ -145,8 +145,8 @@ export default function CertificateView() {
           <span>
             <strong>{language === 'ar' ? 'معاينة المشرف:' : 'Administrator Preview:'}</strong>{' '}
             {language === 'ar'
-              ? `هذه معاينة لقالب الشهادة الرسمي متاحة للمشرفين فقط من اليوم الأول. الشهادة الحقيقية للمشاركين تظل مقفلة حتى إتمام جميع الجلسات المطلوبة (${metrics.totalSessionsTarget || 180}).`
-              : `This is a preview of the official certificate template, available to administrators only from Day 1. Real participant certificates remain locked until all required sessions are completed (${metrics.totalSessionsTarget || 180}).`}
+              ? `هذه معاينة لقالب الشهادة الرسمي متاحة للمشرفين فقط من اليوم الأول. الشهادة الحقيقية للمشاركين تظل مقفلة حتى إتمام جميع الجلسات المطلوبة (${metrics.totalSessionsTarget || 0}).`
+              : `This is a preview of the official certificate template, available to administrators only from Day 1. Real participant certificates remain locked until all required sessions are completed (${metrics.totalSessionsTarget || 0}).`}
           </span>
         </div>
       )}
@@ -164,15 +164,15 @@ export default function CertificateView() {
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg mx-auto">
               {language === 'ar'
-                ? `لإتمام شهادة ثبات، أكمل جميع أيام خطتك (${metrics.totalDays || 90} يوماً) وجميع الجلسات المطلوبة (${metrics.totalSessionsTarget || 180} جلسة).`
-                : `To unlock your official Thabāt Certificate, complete your registered plan (${metrics.totalDays || 90} days and ${metrics.totalSessionsTarget || 180} required sessions).`}
+                ? `لإتمام شهادة ثبات، أكمل جميع أيام خطتك (${metrics.totalDays || 0} يوماً) وجميع الجلسات المطلوبة (${metrics.totalSessionsTarget || 0} جلسة).`
+                : `To unlock your official Thabāt Certificate, complete your registered plan (${metrics.totalDays || 0} days and ${metrics.totalSessionsTarget || 0} required sessions).`}
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 inline-flex flex-col sm:flex-row items-center gap-6">
             <div>
               <div className="text-xs uppercase font-bold text-slate-400">{t('sessionsCompleted')}</div>
-              <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400">{metrics.totalSessionsCompleted} / {metrics.totalSessionsTarget || 180}</div>
+              <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400">{metrics.totalSessionsCompleted} / {metrics.totalSessionsTarget || 0}</div>
             </div>
             <div className="hidden sm:block w-px h-10 bg-slate-200 dark:bg-slate-700" />
             <div>
@@ -201,8 +201,8 @@ export default function CertificateView() {
 
           <p className="text-xs sm:text-sm text-emerald-800 dark:text-emerald-200 leading-relaxed">
             {language === 'ar'
-              ? `لقد أتممت خطة القراءة كاملة (${metrics.totalSessionsCompleted} / ${metrics.totalSessionsTarget || 180} جلسة) بنسبة إنجاز 100%. معدل التزامك المحتسب: ${eligibilityData?.scorePercent || 100}% (${eligibilityData?.gradeTitleAr || 'ممتاز'}).`
-              : `You completed your reading plan in full (${metrics.totalSessionsCompleted} / ${metrics.totalSessionsTarget || 180} sessions) with 100% completion. Consistency score: ${eligibilityData?.scorePercent || 100}% (${eligibilityData?.gradeTitleEn || 'Distinction'}).`}
+              ? `لقد أتممت خطة القراءة كاملة (${metrics.totalSessionsCompleted} / ${metrics.totalSessionsTarget || 0} جلسة) بنسبة إنجاز 100%. معدل التزامك المحتسب: ${eligibilityData?.scorePercent || 100}% (${eligibilityData?.gradeTitleAr || 'ممتاز'}).`
+              : `You completed your reading plan in full (${metrics.totalSessionsCompleted} / ${metrics.totalSessionsTarget || 0} sessions) with 100% completion. Consistency score: ${eligibilityData?.scorePercent || 100}% (${eligibilityData?.gradeTitleEn || 'Distinction'}).`}
           </p>
 
           <button
@@ -238,7 +238,7 @@ export default function CertificateView() {
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
               </div>
               <div className="text-xs uppercase tracking-widest text-slate-400 font-bold">
-                {certLanguage === 'ar' ? 'ثبات | برنامج مراجعة القرآن الكريم لمدة 90 يوماً' : "THABĀT | 90-DAY QUR'AN REVISION PROGRAMME"}
+                {certLanguage === 'ar' ? 'ثبات | برنامج قراءة القرآن الكريم' : "THABĀT | QUR'AN READING PROGRAMME"}
               </div>
               <h2 className="text-2xl sm:text-4xl print:text-3xl font-black text-emerald-900 font-arabic tracking-tight pt-1 print:pt-0">
                 {certLanguage === 'ar' ? "شهادة إتمام برنامج مراجعة القرآن الكريم" : "Certificate of Programme Completion"}
@@ -258,11 +258,11 @@ export default function CertificateView() {
               <p className="text-xs sm:text-base print:text-sm text-slate-700 max-w-2xl mx-auto leading-relaxed pt-2 print:pt-1">
                 {certLanguage === 'ar' ? (
                   <span>
-                    قد أتمّ بنجاح ومواظبة تامة برنامج «ثبات» لقراءة ومراجعة القرآن الكريم كاملاً في <strong>{certificate?.totalDays || metrics.totalDays || 90} يوماً</strong>، مستكملاً <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 180} ورداً</strong> وفق الخطة المقررة، ساعياً إلى ترسيخ الحفظ وتثبيت الآيات في الصدور.
+                    قد أتمّ بنجاح ومواظبة تامة برنامج «ثبات» لقراءة ومراجعة القرآن الكريم كاملاً في <strong>{certificate?.totalDays || metrics.totalDays || 0} يوماً</strong>، مستكملاً <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} ورداً</strong> وفق الخطة المقررة، ساعياً إلى ترسيخ الحفظ وتثبيت الآيات في الصدور.
                   </span>
                 ) : (
                   <span>
-                    has diligently and consistently completed the <strong>Thabāt Qur'an Reading Programme</strong> over <strong>{certificate?.totalDays || metrics.totalDays || 90} days</strong>, successfully completing <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 180} required sessions</strong> according to the registered plan, striving to anchor the Noble Qur'an firmly in the heart.
+                    has diligently and consistently completed the <strong>Thabāt Qur'an Reading Programme</strong> over <strong>{certificate?.totalDays || metrics.totalDays || 0} days</strong>, successfully completing <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} required sessions</strong> according to the registered plan, striving to anchor the Noble Qur'an firmly in the heart.
                   </span>
                 )}
               </p>

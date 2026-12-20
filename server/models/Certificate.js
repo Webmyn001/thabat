@@ -14,9 +14,11 @@ const CertificateSchema = new mongoose.Schema({
   scorePercent: { type: Number, required: true },
   gradeTitleEn: { type: String, required: true },
   gradeTitleAr: { type: String, required: true },
-  planType: { type: String, default: "canonical90" },
+  // 'custom_pages' is the active plan; 'canonical90' is retained only for legacy certificates.
+  planType: { type: String, default: "custom_pages" },
   dailyPages: { type: Number, default: null },
-  totalDays: { type: Number, default: 90 },
+  repetitionsPerPage: { type: Number, default: null },
+  totalDays: { type: Number, default: 0 },
   planDescriptionEn: { type: String, default: "" },
   planDescriptionAr: { type: String, default: "" },
   directorNameEn: { type: String, default: "Bello Muhyideen" },

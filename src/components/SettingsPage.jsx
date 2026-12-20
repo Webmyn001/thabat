@@ -18,7 +18,9 @@ import {
   formatDisplayDate, 
   formatDate,
   TOTAL_QURAN_PAGES,
+  DEFAULT_REPETITIONS_PER_PAGE,
   normalizeDailyPages,
+  normalizeRepetitionsPerPage,
   describePlan
 } from '../utils/scheduleEngine.js';
 import SupportSection from './SupportSection';
@@ -46,10 +48,11 @@ export default function SettingsPage() {
   const [startDateError, setStartDateError] = useState('');
   const [dateUpdatedSuccess, setDateUpdatedSuccess] = useState(false);
   const todayStr = formatDate(new Date());
-  const [filterPhase, setFilterPhase] = useState('all');
   const [searchDay, setSearchDay] = useState('');
-  const [planMode, setPlanMode] = useState(plan?.planType || 'custom_pages');
   const [dailyPagesInput, setDailyPagesInput] = useState(String(plan?.dailyPages || 10));
+  const [repetitionsInput, setRepetitionsInput] = useState(
+    String(plan?.repetitionsPerPage || DEFAULT_REPETITIONS_PER_PAGE)
+  );
   const [planMsg, setPlanMsg] = useState('');
   const [planErr, setPlanErr] = useState('');
   const [isSavingPlan, setIsSavingPlan] = useState(false);
@@ -59,9 +62,9 @@ export default function SettingsPage() {
   }, [enrolment?.startDate]);
 
   useEffect(() => {
-    setPlanMode(plan?.planType || 'custom_pages');
     if (plan?.dailyPages) setDailyPagesInput(String(plan.dailyPages));
-  }, [plan?.planType, plan?.dailyPages]);
+    if (plan?.repetitionsPerPage) setRepetitionsInput(String(plan.repetitionsPerPage));
+  }, [plan?.dailyPages, plan?.repetitionsPerPage]);
 
   const handleDateUpdate = async (e) => {
     e.preventDefault();
@@ -71,7 +74,7 @@ export default function SettingsPage() {
       return;
     }
     if (startDateInput < todayStr) {
-      setStartDateError(language === 'ar' ? 'لا يمكن أن يكون تاريخ البدء قبل اليوم.' : 'The programme start date cannot be earlier than today.');
+      setStartDateError(language === 'ar' ? 'لا يمكن أن يكون تاريخ بدء الخطة قبل اليوم.' : 'The plan start date cannot be earlier than today.');
       return;
     }
 
@@ -89,15 +92,19 @@ export default function SettingsPage() {
     setPlanMsg('');
     setPlanErr('');
 
-    const nextPlanType = planMode === 'canonical90' ? 'canonical90' : 'custom_pages';
-    const nextDaily = nextPlanType === 'custom_pages' ? normalizeDailyPages(dailyPagesInput) : null;
-    if (nextPlanType === 'custom_pages' && !nextDaily) {
-      setPlanErr(language === 'ar' ? 'أدخل رقماً صحيحاً بين 1 و60.' : 'Enter a valid number between 1 and 60.');
+    const nextDaily = normalizeDailyPages(dailyPagesInput);
+    const nextRepetitions = normalizeRepetitionsPerPage(repetitionsInput);
+    if (!nextDaily || !nextRepetitions) {
+      setPlanErr(language === 'ar'
+        ? 'أدخل عدد صفحات بين 1 و60 وعدد تكرارات بين 1 و20.'
+        : 'Enter 1–60 pages per day and 1–20 repetitions per page.');
       return;
     }
 
     const hasProgress = (metrics?.totalSessionsCompleted || 0) > 0;
-    const samePlan = nextPlanType === (plan?.planType || 'canonical90') && Number(nextDaily || 0) === Number(plan?.dailyPages || 0);
+    const samePlan = plan?.planType === 'custom_pages'
+      && Number(nextDaily) === Number(plan?.dailyPages || 0)
+      && Number(nextRepetitions) === Number(plan?.repetitionsPerPage || 0);
     if (samePlan) {
       setPlanMsg(language === 'ar' ? 'هذه الخطة مفعّلة بالفعل.' : 'This plan is already active.');
       return;
@@ -116,7 +123,12 @@ export default function SettingsPage() {
 
     setIsSavingPlan(true);
     try {
-      await updatePlan({ planType: nextPlanType, dailyPages: nextDaily, resetProgress });
+      await updatePlan({
+        planType: 'custom_pages',
+        dailyPages: nextDaily,
+        repetitionsPerPage: nextRepetitions,
+        resetProgress,
+      });
       setPlanMsg(language === 'ar' ? 'تم تحديث خطة القراءة بنجاح.' : 'Reading plan updated successfully.');
       setTimeout(() => setPlanMsg(''), 3500);
     } catch (err) {
@@ -129,7 +141,12 @@ export default function SettingsPage() {
         );
         if (ok) {
           try {
-            await updatePlan({ planType: nextPlanType, dailyPages: nextDaily, resetProgress: true });
+            await updatePlan({
+              planType: 'custom_pages',
+              dailyPages: nextDaily,
+              repetitionsPerPage: nextRepetitions,
+              resetProgress: true,
+            });
             setPlanMsg(language === 'ar' ? 'تم تحديث خطة القراءة بنجاح.' : 'Reading plan updated successfully.');
           } catch (e2) {
             setPlanErr(e2.message || 'Failed to update plan.');
@@ -144,15 +161,16 @@ export default function SettingsPage() {
   };
 
   const normalizedDailyPages = normalizeDailyPages(dailyPagesInput);
+  const normalizedRepetitions = normalizeRepetitionsPerPage(repetitionsInput);
   const customTotalDays = normalizedDailyPages ? Math.ceil(TOTAL_QURAN_PAGES / normalizedDailyPages) : null;
+  const dailyPaginationSteps = normalizedDailyPages && normalizedRepetitions
+    ? normalizedDailyPages * normalizedRepetitions
+    : null;
 
   const filteredDays = (programDays || []).filter(day => {
-    if (filterPhase !== 'all' && day.phase !== parseInt(filterPhase, 10)) return false;
     if (searchDay && !day.dayNumber.toString().includes(searchDay)) return false;
     return true;
   });
-
-  const canShowPhaseFilter = (plan?.planType || 'canonical90') === 'canonical90';
 
   return (
     <div className="space-y-8 pb-16">
@@ -185,7 +203,7 @@ export default function SettingsPage() {
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">{language === 'ar' ? 'المدة' : 'Duration'}</div>
-              <div className="text-sm font-bold text-slate-900 dark:text-white">{totalDays || plan?.totalDays || 90} {language === 'ar' ? 'يوماً' : 'days'}</div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">{totalDays || plan?.totalDays || 0} {language === 'ar' ? 'يوماً' : 'days'}</div>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">{language === 'ar' ? 'إجمالي الجلسات' : 'Total sessions'}</div>
@@ -194,37 +212,52 @@ export default function SettingsPage() {
           </div>
 
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
-            <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">{language === 'ar' ? 'تغيير الخطة' : 'Change plan'}</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer transition-colors ${planMode === 'custom_pages' ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'}`}>
-                <input type="radio" name="planModeSettings" value="custom_pages" checked={planMode === 'custom_pages'} onChange={() => setPlanMode('custom_pages')} className="mt-0.5 accent-emerald-600" />
-                <div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">{language === 'ar' ? 'خطة مرنة (صفحات يومياً)' : 'Flexible plan (pages per day)'}</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">{language === 'ar' ? 'تحدد الصفحات وتحسب المدة تلقائياً' : 'Choose pages/day; duration is auto-calculated'}</div>
-                </div>
-              </label>
-              <label className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer transition-colors ${planMode === 'canonical90' ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'}`}>
-                <input type="radio" name="planModeSettings" value="canonical90" checked={planMode === 'canonical90'} onChange={() => setPlanMode('canonical90')} className="mt-0.5 accent-emerald-600" />
-                <div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">{language === 'ar' ? 'برنامج 90 يوماً الكلاسيكي' : 'Classic 90-day programme'}</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">{language === 'ar' ? 'الجدول الأصلي لثبات' : 'The original THABĀT schedule'}</div>
-                </div>
-              </label>
+            <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {language === 'ar' ? 'خصّص خطة القراءة' : 'Customise your reading plan'}
             </div>
-
-            {planMode === 'custom_pages' && (
-              <div className="flex flex-wrap items-end gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{language === 'ar' ? 'صفحات يومياً' : 'Pages per day'}</label>
-                  <input type="number" min="1" max="60" value={dailyPagesInput} onChange={(e) => setDailyPagesInput(e.target.value)} className="w-28 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
-                </div>
-                <div className={`text-[11px] rounded-lg px-3 py-2 border ${normalizedDailyPages ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-800'}`}>
-                  {normalizedDailyPages
-                    ? (language === 'ar' ? `604 صفحة ÷ ${normalizedDailyPages} = ${customTotalDays} يوماً` : `604 pages ÷ ${normalizedDailyPages} = ${customTotalDays} days`)
-                    : (language === 'ar' ? 'أدخل رقماً بين 1 و60.' : 'Enter a number between 1 and 60.')}
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {language === 'ar' ? 'صفحات يومياً (1–60)' : 'Pages per day (1–60)'}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  value={dailyPagesInput}
+                  onChange={(e) => setDailyPagesInput(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
               </div>
-            )}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {language === 'ar' ? 'تكرارات الصفحة (1–20)' : 'Repetitions per page (1–20)'}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={repetitionsInput}
+                  onChange={(e) => setRepetitionsInput(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+            </div>
+            <div className={`text-[11px] rounded-lg px-3 py-2 leading-relaxed border ${
+              normalizedDailyPages && normalizedRepetitions
+                ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+            }`}>
+              {normalizedDailyPages && normalizedRepetitions ? (
+                language === 'ar'
+                  ? `604 صفحة ÷ ${normalizedDailyPages} صفحة يومياً = ${customTotalDays} يوماً. كل يوم جلستان، وكل صفحة تُكرر ${normalizedRepetitions} ${normalizedRepetitions === 1 ? 'مرة' : 'مرات'} (${dailyPaginationSteps} خطوة تصفح يومياً).`
+                  : `604 pages ÷ ${normalizedDailyPages} pages/day = ${customTotalDays} days. Two sessions each day; every page is repeated ${normalizedRepetitions} time${normalizedRepetitions === 1 ? '' : 's'} (${dailyPaginationSteps} pagination steps per day).`
+              ) : (
+                language === 'ar'
+                  ? 'أدخل عدد صفحات بين 1 و60 وعدد تكرارات بين 1 و20.'
+                  : 'Enter 1–60 pages per day and 1–20 repetitions per page.'
+              )}
+            </div>
 
             {planErr && <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{planErr}</p>}
             {planMsg && <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">{planMsg}</p>}
@@ -360,20 +393,6 @@ export default function SettingsPage() {
                 className="pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm w-28 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
               />
             </div>
-            {canShowPhaseFilter && (
-              <select
-                value={filterPhase}
-                onChange={(e) => setFilterPhase(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none text-slate-700 dark:text-slate-300"
-              >
-                <option value="all">{t('allPhases')}</option>
-                <option value="1">{t('phase1')}</option>
-                <option value="2">{t('phase2')}</option>
-                <option value="3">{t('phase3')}</option>
-                <option value="4">{t('phase4')}</option>
-                <option value="5">{t('phase5')}</option>
-              </select>
-            )}
           </div>
         </div>
 
@@ -401,7 +420,6 @@ export default function SettingsPage() {
                     <tr key={session.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                       <td className="px-5 py-3 font-medium text-slate-900 dark:text-white">
                         {t('day')} {day.dayNumber}
-                        {day.phase ? <span className="ml-2 text-[10px] text-slate-400 font-normal">P{day.phase}</span> : null}
                       </td>
                       <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
                         {language === 'ar' ? (day.pageLabelAr || day.juzLabelAr) : (day.pageLabelEn || day.juzLabelEn)}

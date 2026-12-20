@@ -159,7 +159,9 @@ export default function HistoryPage() {
             {t('historyTitle')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Tracking every calendar day of your 90-day revision journey with color-coded accountability.
+            {language === 'ar'
+              ? 'تتبّع يومي لرحلة قراءة القرآن مع تقويم يوضح الإنجاز والالتزام.'
+              : "Track your Qur'an reading journey with a color-coded daily calendar."}
           </p>
         </div>
 

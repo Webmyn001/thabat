@@ -9,10 +9,12 @@ import AdminAuthModal from './components/AdminAuthModal';
 import Dashboard from './components/Dashboard';
 import ProgressPage from './components/ProgressPage';
 import HistoryPage from './components/HistoryPage';
+import LeaderboardPage from './components/LeaderboardPage';
 import CertificateView from './components/CertificateView';
 import SettingsPage from './components/SettingsPage';
 import AdminDashboard from './components/AdminDashboard';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
+import InstallPrompt from './components/InstallPrompt';
 import { Mail, Phone } from 'lucide-react';
 
 import thabatLogo from './assets/Elegant Thabāt Qur’an Emblem.png';
@@ -30,7 +32,7 @@ function AppContent() {
   React.useEffect(() => {
     if (loading) return undefined;
 
-    const PROTECTED_TABS = ['dashboard', 'progress', 'history', 'certificate', 'settings', 'admin'];
+    const PROTECTED_TABS = ['dashboard', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
 
     const clearDeepLink = () => {
       if (window.location.hash) {
@@ -44,7 +46,7 @@ function AppContent() {
       const tabParam = params.get('tab')?.toLowerCase();
       const target = tabParam || hash;
 
-      const validTabs = ['landing', 'dashboard', 'progress', 'history', 'certificate', 'settings', 'admin'];
+      const validTabs = ['landing', 'dashboard', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
       if (!validTabs.includes(target)) return;
 
       // Never leave a signed-out visitor on a protected hash: render the
@@ -79,7 +81,7 @@ function AppContent() {
   // tab, fall back to the landing page and drop the stale deep link.
   React.useEffect(() => {
     if (loading || isAuthenticated) return;
-    const protectedTabs = ['dashboard', 'progress', 'history', 'certificate', 'settings', 'admin'];
+    const protectedTabs = ['dashboard', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
     if (protectedTabs.includes(activeTab)) {
       setActiveTab('landing');
       if (window.location.hash) {
@@ -101,7 +103,7 @@ function AppContent() {
   React.useEffect(() => {
     if (isAuthenticated) {
       const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-      const deepLinkedTabs = ['dashboard', 'progress', 'history', 'certificate', 'settings', 'admin'];
+      const deepLinkedTabs = ['dashboard', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
 
       if (hash === 'admin' && isAdmin) {
         setActiveTab('admin');
@@ -157,6 +159,7 @@ function AppContent() {
         {isAuthenticated && activeTab === 'dashboard' && <Dashboard setActiveTab={setActiveTab} />}
         {isAuthenticated && activeTab === 'progress' && <ProgressPage setActiveTab={setActiveTab} />}
         {isAuthenticated && activeTab === 'history' && <HistoryPage />}
+        {isAuthenticated && activeTab === 'leaderboard' && <LeaderboardPage />}
         {isAuthenticated && activeTab === 'certificate' && <CertificateView />}
         {isAuthenticated && activeTab === 'settings' && <SettingsPage />}
 
@@ -236,6 +239,9 @@ function AppContent() {
           </div>
         </div>
       </footer>
+
+      {/* PWA installation prompt (shown only when supported/requested) */}
+      <InstallPrompt />
 
       {/* Persistent Floating WhatsApp Icon */}
       <div className="print:hidden">
