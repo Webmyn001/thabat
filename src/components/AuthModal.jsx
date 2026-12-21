@@ -47,6 +47,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
   const [resendStatus, setResendStatus] = useState('');
 
   const [errorMsg, setErrorMsg] = useState('');
+  const [errorCode, setErrorCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const todayStr = formatDate(new Date());
   const normalizedDailyPages = normalizeDailyPages(dailyPages);
@@ -61,6 +62,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
     if (isOpen) {
       setMode(initialMode);
       setErrorMsg('');
+      setErrorCode('');
       setResendStatus('');
       setStartDate(formatDate(new Date()));
     }
@@ -123,6 +125,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
         onClose();
       }
     } catch (err) {
+      setErrorCode(err.code || '');
       setErrorMsg(err.message || "Operation failed. Please check your details.");
     } finally {
       setIsSubmitting(false);
@@ -133,6 +136,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
     try {
       setResendStatus('');
       setErrorMsg('');
+      setErrorCode('');
       await resendOtp(activeEmail || email);
       setResendStatus(t('otpSent'));
     } catch (err) {
@@ -198,9 +202,20 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
           <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-4">
             
             {errorMsg && (
-              <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{errorMsg}</span>
+              <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+                {errorCode === 'ACCOUNT_NOT_FOUND' && mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => { setMode('register'); setErrorMsg(''); setErrorCode(''); setErrorCode(''); }}
+                    className="mt-2 inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                  >
+                    <span>{language === 'ar' ? 'إنشاء حساب / الانضمام للبرنامج' : 'Join the programme / create an account'}</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -269,7 +284,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
 
                   <button
                     type="button"
-                    onClick={() => { setMode('login'); setErrorMsg(''); }}
+                    onClick={() => { setMode('login'); setErrorMsg(''); setErrorCode(''); }}
                     className="text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
                   >
                     {t('backToEdit')}
@@ -488,7 +503,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
                       {t('noAccount')}{' '}
                       <button
                         type="button"
-                        onClick={() => { setMode('register'); setErrorMsg(''); }}
+                        onClick={() => { setMode('register'); setErrorMsg(''); setErrorCode(''); }}
                         className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
                         {t('registerHere')}
@@ -499,7 +514,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
                       {t('haveAccount')}{' '}
                       <button
                         type="button"
-                        onClick={() => { setMode('login'); setErrorMsg(''); }}
+                        onClick={() => { setMode('login'); setErrorMsg(''); setErrorCode(''); }}
                         className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
                         {t('loginHere')}

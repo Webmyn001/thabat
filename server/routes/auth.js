@@ -411,7 +411,12 @@ router.post('/resend-otp', async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
     const user = store.findOne('users', u => u.email === cleanEmail);
-    if (!user) return res.status(404).json({ error: "No account found with this email." });
+    if (!user) {
+      return res.status(404).json({
+        code: "ACCOUNT_NOT_FOUND",
+        error: "No account was found for this email. Please join the programme first using the same email address."
+      });
+    }
 
     if (user.role === 'admin') {
       return res.status(403).json({

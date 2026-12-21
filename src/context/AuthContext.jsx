@@ -72,7 +72,9 @@ export function AuthProvider({ children }) {
 
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || "Login request failed");
+      const err = new Error(data.error || "Login request failed");
+      err.code = data.code;
+      throw err;
     }
 
     return data; // { requiresOtp, email, message }
@@ -118,7 +120,9 @@ export function AuthProvider({ children }) {
 
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || "Failed to resend code");
+      const err = new Error(data.error || "Failed to resend code");
+      err.code = data.code;
+      throw err;
     }
 
     return data;

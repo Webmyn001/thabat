@@ -84,9 +84,11 @@ export async function initStore() {
         // Re-apply the environment administrator seed in case Mongo was empty
         // or did not yet contain the configured administrator.
         ensureAdminFromEnv();
-      } catch (mongoErr) {
+            } catch (mongoErr) {
         console.warn(`⚠ [Database] MongoDB connection failed (${mongoErr.message}). Using local store fallback.`);
       }
+    } else {
+      console.warn('⚠ [Database] MONGODB_URI is not configured. Using local JSON store only. On hosts with ephemeral storage (e.g. Render), user data will be lost on restart/deploy.');
     }
 
     normalizeLegacyCertificateData();
