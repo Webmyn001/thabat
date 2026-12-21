@@ -40,6 +40,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
   const [hifzDeclaration, setHifzDeclaration] = useState(false);
   const [dailyPages, setDailyPages] = useState('10');
   const [repetitionsPerPage, setRepetitionsPerPage] = useState(String(DEFAULT_REPETITIONS_PER_PAGE));
+  const [startPage, setStartPage] = useState('');
+  const [endPage, setEndPage] = useState('');
 
   // OTP Verification state
   const [otpCode, setOtpCode] = useState('');
@@ -52,7 +54,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
   const todayStr = formatDate(new Date());
   const normalizedDailyPages = normalizeDailyPages(dailyPages);
   const normalizedRepetitions = normalizeRepetitionsPerPage(repetitionsPerPage);
-  const customTotalDays = normalizedDailyPages ? Math.ceil(TOTAL_QURAN_PAGES / normalizedDailyPages) : null;
+  const normalizedStartPage = startPage === '' ? 1 : (Number(startPage) >= 1 && Number(startPage) <= TOTAL_QURAN_PAGES ? Math.round(Number(startPage)) : null);
+  const normalizedEndPage = endPage === '' ? TOTAL_QURAN_PAGES : (Number(endPage) >= 1 && Number(endPage) <= TOTAL_QURAN_PAGES ? Math.round(Number(endPage)) : null);
+  const rangeStart = (normalizedStartPage && normalizedEndPage) ? Math.min(normalizedStartPage, normalizedEndPage) : null;
+  const rangeEnd = (normalizedStartPage && normalizedEndPage) ? Math.max(normalizedStartPage, normalizedEndPage) : null;
+  const rangeTotalPages = (rangeStart && rangeEnd) ? (rangeEnd - rangeStart + 1) : null;
+  const customTotalDays = (normalizedDailyPages && rangeTotalPages) ? Math.ceil(rangeTotalPages / normalizedDailyPages) : null;
   const dailyPaginationSteps = normalizedDailyPages && normalizedRepetitions
     ? normalizedDailyPages * normalizedRepetitions
     : null;
@@ -93,8 +100,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
         }
         if (!normalizedDailyPages || !normalizedRepetitions) {
           throw new Error(language === 'ar'
-            ? "اختر عدد صفحات يومياً بين 1 و60، وعدد تكرارات بين 1 و20."
-            : "Choose 1–60 pages per day and 1–20 repetitions per page.");
+            ? "اختر عدد صفحات يوميًا بين 1 و60 وعدد تكرارات بين 1 و20."
+            : "Choose 1-60 pages per day and 1-20 repetitions per page.");
+        }
+        if (startPage !== '' && !normalizedStartPage) {
+          throw new Error(language === 'ar' ? "صفحة البداية يجب أن تكون بين 1 و604." : "Start page must be between 1 and 604.");
+        }
+        if (endPage !== '' && !normalizedEndPage) {
+          throw new Error(language === 'ar' ? "صفحة النهاية يجب أن تكون بين 1 و604." : "End page must be between 1 and 604.");
         }
         if (startDate < todayStr) {
           throw new Error(language === 'ar'
@@ -110,7 +123,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
           preferredLanguage: language,
           planType: 'custom_pages',
           dailyPages: normalizedDailyPages,
-          repetitionsPerPage: normalizedRepetitions
+          repetitionsPerPage: normalizedRepetitions,
+          startPage: rangeStart ?? 1,
+          endPage: rangeEnd ?? TOTAL_QURAN_PAGES
         });
         if (res.requiresOtp) {
           setActiveEmail(res.email || email);
@@ -397,55 +412,42 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          {t('dailyPages')} (1–60)
-                        </label>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">{t('dailyPages')} (1-60)</label>
                         <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min="1"
-                            max="60"
-                            value={dailyPages}
-                            onChange={(e) => setDailyPages(e.target.value)}
-                            className="w-24 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                          />
-                          <span className="text-xs text-slate-500 dark:text-slate-400">
-                            {language === 'ar' ? 'صفحة / يوم' : 'pages / day'}
-                          </span>
+                          <input type="number" min="1" max="60" value={dailyPages} onChange={(e) => setDailyPages(e.target.value)} className="w-24 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                          <span className="text-xs text-slate-500 dark:text-slate-400">{language === 'ar' ? 'صفحة / يوم' : 'pages / day'}</span>
                         </div>
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          {t('repetitionsPerPage')} (1–20)
-                        </label>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">{t('repetitionsPerPage')} (1-20)</label>
                         <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min="1"
-                            max="20"
-                            value={repetitionsPerPage}
-                            onChange={(e) => setRepetitionsPerPage(e.target.value)}
-                            className="w-24 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                          />
-                          <span className="text-xs text-slate-500 dark:text-slate-400">
-                            {language === 'ar' ? 'تكرار / صفحة' : 'times / page'}
-                          </span>
+                          <input type="number" min="1" max="20" value={repetitionsPerPage} onChange={(e) => setRepetitionsPerPage(e.target.value)} className="w-24 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                          <span className="text-xs text-slate-500 dark:text-slate-400">{language === 'ar' ? 'تكرار / صفحة' : 'times / page'}</span>
                         </div>
                       </div>
                     </div>
-                    <div className={`text-[11px] rounded-lg px-3 py-2 leading-relaxed ${
-                      normalizedDailyPages && normalizedRepetitions
-                        ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                        : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
-                    }`}>
-                      {normalizedDailyPages && normalizedRepetitions ? (
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">{language === 'ar' ? 'صفحة البداية (اختياري)' : 'Start page (optional)'}</label>
+                        <input type="number" min="1" max="604" value={startPage} onChange={(e) => setStartPage(e.target.value)} placeholder="1" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">{language === 'ar' ? 'صفحة النهاية (اختياري)' : 'End page (optional)'}</label>
+                        <input type="number" min="1" max="604" value={endPage} onChange={(e) => setEndPage(e.target.value)} placeholder="604" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                      </div>
+                      <p className="sm:col-span-2 text-[11px] text-slate-500 dark:text-slate-400">{language === 'ar' ? 'اتركها فارغة للبدء من صفحة 1 وحتى 604 (المصحف كامل). مثال: من 200 إلى 604.' : 'Leave blank to use the full Mushaf (1-604). Example: start 200, end 604.'}</p>
+                    </div>
+
+                    <div className={`text-[11px] rounded-lg px-3 py-2 leading-relaxed ${normalizedDailyPages && normalizedRepetitions && rangeTotalPages ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800'}`}>
+                      {normalizedDailyPages && normalizedRepetitions && rangeTotalPages ? (
                         language === 'ar'
-                          ? `المصحف 604 صفحات. بمعدل ${normalizedDailyPages} صفحة يومياً تُقرأ صباحاً ومساءً، وكل صفحة تُكرر ${normalizedRepetitions} ${normalizedRepetitions === 1 ? 'مرة' : 'مرات'}، ستختم الخطة في ${customTotalDays} ${customTotalDays === 1 ? 'يوم' : 'أيام'}. عدد خطوات التصفح يومياً: ${dailyPaginationSteps}.`
-                          : `The Mushaf has 604 pages. At ${normalizedDailyPages} page${normalizedDailyPages === 1 ? '' : 's'} per day across morning and evening sessions, with each page repeated ${normalizedRepetitions} time${normalizedRepetitions === 1 ? '' : 's'}, your plan takes ${customTotalDays} day${customTotalDays === 1 ? '' : 's'}. Daily pagination steps: ${dailyPaginationSteps}.`
+                          ? `النطاق: صفحة ${rangeStart} إلى ${rangeEnd} (${rangeTotalPages} صفحة). بمعدل ${normalizedDailyPages} صفحة يوميًا، صباحًا ومساءً، مع تكرار كل صفحة ${normalizedRepetitions} مرة، ستنهي الخطة في ${customTotalDays} يومًا. خطوات التصفح اليومية: ${dailyPaginationSteps}.`
+                          : `Range: pages ${rangeStart}-${rangeEnd} (${rangeTotalPages} pages). At ${normalizedDailyPages} page${normalizedDailyPages === 1 ? '' : 's'} per day across morning and evening sessions, with each page repeated ${normalizedRepetitions} time${normalizedRepetitions === 1 ? '' : 's'}, your plan takes ${customTotalDays} day${customTotalDays === 1 ? '' : 's'}. Daily pagination steps: ${dailyPaginationSteps}.`
                       ) : (
                         language === 'ar'
-                          ? 'أدخل عدد صفحات بين 1 و60 وعدد تكرارات بين 1 و20.'
-                          : 'Enter 1–60 pages per day and 1–20 repetitions per page.'
+                          ? 'أدخل عدد صفحات بين 1 و60، وتكرارات بين 1 و20، ونطاق صفحات صحيح بين 1 و604.'
+                          : 'Enter 1-60 pages per day, 1-20 repetitions, and a valid page range between 1 and 604.'
                       )}
                     </div>
                   </div>

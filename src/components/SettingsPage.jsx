@@ -21,12 +21,13 @@ import {
   DEFAULT_REPETITIONS_PER_PAGE,
   normalizeDailyPages,
   normalizeRepetitionsPerPage,
+  normalizePageRange,
   describePlan
 } from '../utils/scheduleEngine.js';
 import SupportSection from './SupportSection';
 
 export default function SettingsPage() {
-  const { currentUser, refreshUser } = useAuth();
+  const { currentUser } = useAuth();
   const { t, language, toggleLanguage } = useLanguage();
   const { 
     enrolment, 
@@ -41,7 +42,8 @@ export default function SettingsPage() {
     plan,
     totalDays,
     totalSessions,
-    updatePlan
+    updatePlan,
+    startNewPlan
   } = useProgram();
 
   const [startDateInput, setStartDateInput] = useState(enrolment?.startDate || formatDate(new Date()));
@@ -53,9 +55,12 @@ export default function SettingsPage() {
   const [repetitionsInput, setRepetitionsInput] = useState(
     String(plan?.repetitionsPerPage || DEFAULT_REPETITIONS_PER_PAGE)
   );
+  const [startPageInput, setStartPageInput] = useState(String(plan?.startPage || 1));
+  const [endPageInput, setEndPageInput] = useState(String(plan?.endPage || TOTAL_QURAN_PAGES));
   const [planMsg, setPlanMsg] = useState('');
   const [planErr, setPlanErr] = useState('');
   const [isSavingPlan, setIsSavingPlan] = useState(false);
+  const [isStartingNewPlan, setIsStartingNewPlan] = useState(false);
 
   useEffect(() => {
     if (enrolment?.startDate) setStartDateInput(enrolment.startDate);
@@ -64,7 +69,9 @@ export default function SettingsPage() {
   useEffect(() => {
     if (plan?.dailyPages) setDailyPagesInput(String(plan.dailyPages));
     if (plan?.repetitionsPerPage) setRepetitionsInput(String(plan.repetitionsPerPage));
-  }, [plan?.dailyPages, plan?.repetitionsPerPage]);
+    if (plan?.startPage) setStartPageInput(String(plan.startPage));
+    if (plan?.endPage) setEndPageInput(String(plan.endPage));
+  }, [plan?.dailyPages, plan?.repetitionsPerPage, plan?.startPage, plan?.endPage]);
 
   const handleDateUpdate = async (e) => {
     e.preventDefault();
@@ -88,23 +95,68 @@ export default function SettingsPage() {
     }
   };
 
+  const handleStartNewPlan = async () => {
+    setPlanMsg('');
+    setPlanErr('');
+    const nextDaily = normalizeDailyPages(dailyPagesInput);
+    const nextRepetitions = normalizeRepetitionsPerPage(repetitionsInput);
+    const nextRange = normalizePageRange(startPageInput || 1, endPageInput || TOTAL_QURAN_PAGES);
+    if (!nextDaily || !nextRepetitions) {
+      setPlanErr(language === 'ar' ? 'أدخل عدد صفحات بين 1 و60 وتكرارات بين 1 و20.' : 'Enter 1-60 pages per day and 1-20 repetitions per page.');
+      return;
+    }
+    if ((startPageInput !== '' && (Number(startPageInput) < 1 || Number(startPageInput) > TOTAL_QURAN_PAGES)) ||
+        (endPageInput !== '' && (Number(endPageInput) < 1 || Number(endPageInput) > TOTAL_QURAN_PAGES))) {
+      setPlanErr(language === 'ar' ? 'نطاق الصفحات يجب أن يكون بين 1 و604.' : 'Page range must be between 1 and 604.');
+      return;
+    }
+    const ok = window.confirm(language === 'ar'
+      ? 'سيبدأ برنامج جديد وسيتم إعادة ضبط سجل الجلسات الحالية (مع الاحتفاظ بالشهادات السابقة). هل تريد المتابعة؟'
+      : 'This will start a new plan and reset current session logs (your previous certificates will be kept). Continue?');
+    if (!ok) return;
+    setIsStartingNewPlan(true);
+    try {
+      await startNewPlan({
+        dailyPages: nextDaily,
+        repetitionsPerPage: nextRepetitions,
+        startPage: nextRange.startPage,
+        endPage: nextRange.endPage,
+        startDate: startDateInput || formatDate(new Date()),
+      });
+      setPlanMsg(language === 'ar' ? 'تم بدء برنامج جديد بنجاح. بالتوفيق!' : 'New plan started successfully. Best wishes!');
+      setTimeout(() => setPlanMsg(''), 4000);
+    } catch (err) {
+      setPlanErr(err.message || (language === 'ar' ? 'تعذر بدء برنامج جديد.' : 'Failed to start a new plan.'));
+    } finally {
+      setIsStartingNewPlan(false);
+    }
+  };
+
   const handlePlanSave = async () => {
     setPlanMsg('');
     setPlanErr('');
 
     const nextDaily = normalizeDailyPages(dailyPagesInput);
     const nextRepetitions = normalizeRepetitionsPerPage(repetitionsInput);
+    const nextRange = normalizePageRange(startPageInput || 1, endPageInput || TOTAL_QURAN_PAGES);
     if (!nextDaily || !nextRepetitions) {
       setPlanErr(language === 'ar'
-        ? 'أدخل عدد صفحات بين 1 و60 وعدد تكرارات بين 1 و20.'
-        : 'Enter 1–60 pages per day and 1–20 repetitions per page.');
+        ? 'أدخل عدد صفحات بين 1 و60 وتكرارات بين 1 و20.'
+        : 'Enter 1-60 pages per day and 1-20 repetitions per page.');
+      return;
+    }
+    if ((startPageInput !== '' && (Number(startPageInput) < 1 || Number(startPageInput) > TOTAL_QURAN_PAGES)) ||
+        (endPageInput !== '' && (Number(endPageInput) < 1 || Number(endPageInput) > TOTAL_QURAN_PAGES))) {
+      setPlanErr(language === 'ar' ? 'نطاق الصفحات يجب أن يكون بين 1 و604.' : 'Page range must be between 1 and 604.');
       return;
     }
 
     const hasProgress = (metrics?.totalSessionsCompleted || 0) > 0;
     const samePlan = plan?.planType === 'custom_pages'
       && Number(nextDaily) === Number(plan?.dailyPages || 0)
-      && Number(nextRepetitions) === Number(plan?.repetitionsPerPage || 0);
+      && Number(nextRepetitions) === Number(plan?.repetitionsPerPage || 0)
+      && Number(nextRange.startPage) === Number(plan?.startPage || 1)
+      && Number(nextRange.endPage) === Number(plan?.endPage || TOTAL_QURAN_PAGES);
     if (samePlan) {
       setPlanMsg(language === 'ar' ? 'هذه الخطة مفعّلة بالفعل.' : 'This plan is already active.');
       return;
@@ -127,6 +179,8 @@ export default function SettingsPage() {
         planType: 'custom_pages',
         dailyPages: nextDaily,
         repetitionsPerPage: nextRepetitions,
+        startPage: nextRange.startPage,
+        endPage: nextRange.endPage,
         resetProgress,
       });
       setPlanMsg(language === 'ar' ? 'تم تحديث خطة القراءة بنجاح.' : 'Reading plan updated successfully.');
@@ -145,6 +199,8 @@ export default function SettingsPage() {
               planType: 'custom_pages',
               dailyPages: nextDaily,
               repetitionsPerPage: nextRepetitions,
+              startPage: nextRange.startPage,
+              endPage: nextRange.endPage,
               resetProgress: true,
             });
             setPlanMsg(language === 'ar' ? 'تم تحديث خطة القراءة بنجاح.' : 'Reading plan updated successfully.');
@@ -162,10 +218,6 @@ export default function SettingsPage() {
 
   const normalizedDailyPages = normalizeDailyPages(dailyPagesInput);
   const normalizedRepetitions = normalizeRepetitionsPerPage(repetitionsInput);
-  const customTotalDays = normalizedDailyPages ? Math.ceil(TOTAL_QURAN_PAGES / normalizedDailyPages) : null;
-  const dailyPaginationSteps = normalizedDailyPages && normalizedRepetitions
-    ? normalizedDailyPages * normalizedRepetitions
-    : null;
 
   const filteredDays = (programDays || []).filter(day => {
     if (searchDay && !day.dayNumber.toString().includes(searchDay)) return false;
@@ -213,61 +265,51 @@ export default function SettingsPage() {
 
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
             <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              {language === 'ar' ? 'خصّص خطة القراءة' : 'Customise your reading plan'}
+              {language === 'ar' ? 'خصص خطة القراءة / ابدأ برنامجًا جديدًا' : 'Customise your reading plan / start a new plan'}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  {language === 'ar' ? 'صفحات يومياً (1–60)' : 'Pages per day (1–60)'}
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="60"
-                  value={dailyPagesInput}
-                  onChange={(e) => setDailyPagesInput(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{language === 'ar' ? 'صفحات يوميًا (1-60)' : 'Pages per day (1-60)'}</label>
+                <input type="number" min="1" max="60" value={dailyPagesInput} onChange={(e) => setDailyPagesInput(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  {language === 'ar' ? 'تكرارات الصفحة (1–20)' : 'Repetitions per page (1–20)'}
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="20"
-                  value={repetitionsInput}
-                  onChange={(e) => setRepetitionsInput(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{language === 'ar' ? 'تكرارات لكل صفحة (1-20)' : 'Repetitions per page (1-20)'}</label>
+                <input type="number" min="1" max="20" value={repetitionsInput} onChange={(e) => setRepetitionsInput(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{language === 'ar' ? 'صفحة البداية (1-604)' : 'Start page (1-604)'}</label>
+                <input type="number" min="1" max="604" value={startPageInput} onChange={(e) => setStartPageInput(e.target.value)} placeholder="1" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{language === 'ar' ? 'صفحة النهاية (1-604)' : 'End page (1-604)'}</label>
+                <input type="number" min="1" max="604" value={endPageInput} onChange={(e) => setEndPageInput(e.target.value)} placeholder="604" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
               </div>
             </div>
-            <div className={`text-[11px] rounded-lg px-3 py-2 leading-relaxed border ${
-              normalizedDailyPages && normalizedRepetitions
-                ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-            }`}>
-              {normalizedDailyPages && normalizedRepetitions ? (
-                language === 'ar'
-                  ? `604 صفحة ÷ ${normalizedDailyPages} صفحة يومياً = ${customTotalDays} يوماً. كل يوم جلستان، وكل صفحة تُكرر ${normalizedRepetitions} ${normalizedRepetitions === 1 ? 'مرة' : 'مرات'} (${dailyPaginationSteps} خطوة تصفح يومياً).`
-                  : `604 pages ÷ ${normalizedDailyPages} pages/day = ${customTotalDays} days. Two sessions each day; every page is repeated ${normalizedRepetitions} time${normalizedRepetitions === 1 ? '' : 's'} (${dailyPaginationSteps} pagination steps per day).`
-              ) : (
-                language === 'ar'
-                  ? 'أدخل عدد صفحات بين 1 و60 وعدد تكرارات بين 1 و20.'
-                  : 'Enter 1–60 pages per day and 1–20 repetitions per page.'
-              )}
+            <div className={`text-[11px] rounded-lg px-3 py-2 leading-relaxed border ${normalizedDailyPages && normalizedRepetitions ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-800'}`}>
+              {(() => {
+                const r = normalizePageRange(startPageInput || 1, endPageInput || TOTAL_QURAN_PAGES);
+                const pages = (r.endPage - r.startPage + 1);
+                const days = normalizedDailyPages ? Math.ceil(pages / normalizedDailyPages) : null;
+                const steps = normalizedDailyPages && normalizedRepetitions ? normalizedDailyPages * normalizedRepetitions : null;
+                if (!normalizedDailyPages || !normalizedRepetitions) return (language === 'ar' ? 'أدخل عدد صفحات بين 1 و60 وتكرارات بين 1 و20.' : 'Enter 1-60 pages per day and 1-20 repetitions per page.');
+                return language === 'ar'
+                  ? `النطاق: صفحة ${r.startPage} إلى ${r.endPage} (${pages} صفحة). بمعدل ${normalizedDailyPages} صفحة يوميًا = ${days} يومًا. كل صفحة تتكرر ${normalizedRepetitions} مرة (${steps} خطوة تصفح يوميًا).`
+                  : `Range: pages ${r.startPage}-${r.endPage} (${pages} pages). At ${normalizedDailyPages} pages/day = ${days} days. Each page repeated ${normalizedRepetitions} time(s) (${steps} pagination steps/day).`;
+              })()}
             </div>
 
             {planErr && <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{planErr}</p>}
             {planMsg && <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">{planMsg}</p>}
 
             <div className="flex items-center gap-3 flex-wrap">
-              <button type="button" onClick={handlePlanSave} disabled={isSavingPlan} className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-sm shadow-sm transition-colors">
+              <button type="button" onClick={handlePlanSave} disabled={isSavingPlan || isStartingNewPlan} className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-sm shadow-sm transition-colors">
                 {isSavingPlan ? (language === 'ar' ? 'جارٍ الحفظ...' : 'Saving...') : (language === 'ar' ? 'حفظ الخطة' : 'Save plan')}
               </button>
+              <button type="button" onClick={handleStartNewPlan} disabled={isSavingPlan || isStartingNewPlan} className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold text-sm shadow-sm transition-colors">
+                {isStartingNewPlan ? (language === 'ar' ? 'جارٍ البدء...' : 'Starting...') : (language === 'ar' ? 'ابدأ برنامجًا جديدًا' : 'Start another plan')}
+              </button>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {language === 'ar' ? 'ملاحظة: تغيير الخطة بعد البدء سيعيد ضبط سجل الإنجاز بعد التأكيد.' : 'Note: changing plan after progress starts will reset completion logs after confirmation.'}
+                {language === 'ar' ? 'حفظ الخطة قد يعيد ضبط السجل بعد التأكيد. "ابدأ برنامجًا جديدًا" يبدأ من جديد مع الحفاظ على الشهادات السابقة.' : 'Saving a changed plan may reset progress after confirmation. "Start another plan" begins fresh and keeps previous certificates.'}
               </p>
             </div>
           </div>

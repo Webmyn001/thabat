@@ -8,6 +8,7 @@ import {
   getPlanConfig,
   normalizeDailyPages,
   normalizeRepetitionsPerPage,
+  normalizePageRange,
   DEFAULT_DAILY_PAGES,
   DEFAULT_REPETITIONS_PER_PAGE,
 } from '../../src/utils/scheduleEngine.js';
@@ -116,7 +117,7 @@ function consumeAllOtps(email, purpose) {
 // A 6-digit OTP is sent to their email to verify identity. No password is used.
 router.post('/register', async (req, res) => {
   try {
-    const { fullName, email, phone, hifzDeclarationAccepted, preferredLanguage, startDate, dailyPages, repetitionsPerPage } = req.body;
+    const { fullName, email, phone, hifzDeclarationAccepted, preferredLanguage, startDate, dailyPages, repetitionsPerPage, startPage, endPage } = req.body;
 
     if (!fullName || !email) {
       return res.status(400).json({ error: "Full Name and Email are required." });
@@ -143,6 +144,8 @@ router.post('/register', async (req, res) => {
     // Resolve reading plan. New accounts default to a flexible custom plan.
     const dailyPagesProvided = dailyPages !== undefined && dailyPages !== null && dailyPages !== '';
     const repetitionsProvided = repetitionsPerPage !== undefined && repetitionsPerPage !== null && repetitionsPerPage !== '';
+    const startPageProvided = startPage !== undefined && startPage !== null && startPage !== '';
+    const endPageProvided = endPage !== undefined && endPage !== null && endPage !== '';
     const normalizedPages = dailyPagesProvided ? normalizeDailyPages(dailyPages) : DEFAULT_DAILY_PAGES;
     if (dailyPagesProvided && !normalizedPages) {
       return res.status(400).json({
@@ -157,10 +160,17 @@ router.post('/register', async (req, res) => {
         error: "Please choose a valid repetition target between 1 and 20 times per page."
       });
     }
+    const range = normalizePageRange(startPageProvided ? startPage : 1, endPageProvided ? endPage : 604);
+    if ((startPageProvided && (Number(startPage) < 1 || Number(startPage) > 604)) ||
+        (endPageProvided && (Number(endPage) < 1 || Number(endPage) > 604))) {
+      return res.status(400).json({ error: "Start and end page must be between 1 and 604." });
+    }
     const resolvedPlan = getPlanConfig({
       planType: 'custom_pages',
       dailyPages: normalizedPages,
       repetitionsPerPage: normalizedRepetitions,
+      startPage: range.startPage,
+      endPage: range.endPage,
     });
 
     const cleanEmail = email.trim().toLowerCase();
@@ -215,6 +225,8 @@ router.post('/register', async (req, res) => {
         planType: resolvedPlan.planType,
         dailyPages: resolvedPlan.dailyPages,
         repetitionsPerPage: resolvedPlan.repetitionsPerPage,
+        startPage: resolvedPlan.startPage,
+        endPage: resolvedPlan.endPage,
         totalDays: resolvedPlan.totalDays,
         currentProgramDay: 1,
         currentPhase: 1,
@@ -236,6 +248,8 @@ router.post('/register', async (req, res) => {
           planType: resolvedPlan.planType,
           dailyPages: resolvedPlan.dailyPages,
           repetitionsPerPage: resolvedPlan.repetitionsPerPage,
+          startPage: resolvedPlan.startPage,
+          endPage: resolvedPlan.endPage,
           totalDays: resolvedPlan.totalDays,
         });
       } else if (pendingEnrolment) {
@@ -245,6 +259,8 @@ router.post('/register', async (req, res) => {
           planType: activePlan.planType,
           dailyPages: activePlan.dailyPages,
           repetitionsPerPage: activePlan.repetitionsPerPage,
+          startPage: activePlan.startPage,
+          endPage: activePlan.endPage,
           totalDays: activePlan.totalDays,
         });
       }

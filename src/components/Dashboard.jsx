@@ -20,9 +20,14 @@ import { useLanguage } from '../context/LanguageContext';
 import { useProgram } from '../context/ProgramContext';
 import { 
   formatDisplayDate, 
+  formatDate,
   getJuzDetails, 
   diffDays,
-  describePlan
+  describePlan,
+  TOTAL_QURAN_PAGES,
+  normalizeDailyPages,
+  normalizeRepetitionsPerPage,
+  normalizePageRange,
 } from '../utils/scheduleEngine.js';
 import MushafReader from './MushafReader.jsx';
 
@@ -43,13 +48,23 @@ export default function Dashboard({ setActiveTab }) {
     programDays,
     plan,
     totalDays,
-    totalSessions
+    totalSessions,
+    startNewPlan
   } = useProgram();
 
   const [copiedQuote, setCopiedQuote] = useState(false);
   const [viewedDayOffset, setViewedDayOffset] = useState(0); // 0 means the current programme day
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [actionError, setActionError] = useState('');
+  const [showNewPlan, setShowNewPlan] = useState(false);
+  const [newDailyPages, setNewDailyPages] = useState(String(plan?.dailyPages || 10));
+  const [newRepetitions, setNewRepetitions] = useState(String(plan?.repetitionsPerPage || 5));
+  const [newStartPage, setNewStartPage] = useState('1');
+  const [newEndPage, setNewEndPage] = useState(String(TOTAL_QURAN_PAGES));
+  const [newStartDate, setNewStartDate] = useState(formatDate(new Date()));
+  const [newPlanMsg, setNewPlanMsg] = useState('');
+  const [newPlanErr, setNewPlanErr] = useState('');
+  const [startingNewPlan, setStartingNewPlan] = useState(false);
 
   // Default to the earliest unfinished day, but if that day is still in the
   // future, show today's scheduled day instead so we never present a locked
@@ -101,6 +116,43 @@ export default function Dashboard({ setActiveTab }) {
     } catch (err) {
       setActionError(err.message || "Failed to undo confirmation.");
     }
+  };
+
+  const handleStartNewPlan = async () => {
+    setNewPlanErr('');
+    setNewPlanMsg('');
+    const dp = normalizeDailyPages(newDailyPages);
+    const rp = normalizeRepetitionsPerPage(newRepetitions);
+    const range = normalizePageRange(newStartPage || 1, newEndPage || TOTAL_QURAN_PAGES);
+    if (!dp || !rp) {
+      setNewPlanErr(language === 'ar' ? 'أدخل عدد صفحات بين 1 و60 وتكرارات بين 1 و20.' : 'Enter 1-60 pages per day and 1-20 repetitions per page.');
+      return;
+    }
+    if ((newStartPage !== '' && (Number(newStartPage) < 1 || Number(newStartPage) > TOTAL_QURAN_PAGES)) ||
+        (newEndPage !== '' && (Number(newEndPage) < 1 || Number(newEndPage) > TOTAL_QURAN_PAGES))) {
+      setNewPlanErr(language === 'ar' ? 'نطاق الصفحات يجب أن يكون بين 1 و604.' : 'Page range must be between 1 and 604.');
+      return;
+    }
+    const ok = window.confirm(language === 'ar'
+      ? 'سيبدأ برنامج جديد وسيتم إعادة ضبط سجل الجلسات الحالية (مع الاحتفاظ بالشهادات السابقة). هل تريد المتابعة؟'
+      : 'This will start a new plan and reset current session logs (your previous certificates will be kept). Continue?');
+    if (!ok) return;
+    setStartingNewPlan(true);
+    try {
+      await startNewPlan({ dailyPages: dp, repetitionsPerPage: rp, startPage: range.startPage, endPage: range.endPage, startDate: newStartDate || formatDate(new Date()) });
+      setNewPlanMsg(language === 'ar' ? 'تم بدء البرنامج الجديد. بالتوفيق!' : 'New plan started. Best wishes!');
+      setShowNewPlan(false);
+      setViewedDayOffset(0);
+    } catch (err) {
+      setNewPlanErr(err.message || (language === 'ar' ? 'تعذر بدء البرنامج الجديد.' : 'Failed to start new plan.'));
+    } finally {
+      setStartingNewPlan(false);
+    }
+  };
+
+  const openCertificate = (lang) => {
+    try { localStorage.setItem('thabat_cert_lang', lang); } catch {}
+    setActiveTab('certificate');
   };
 
   // Copy motivation quote
@@ -208,6 +260,73 @@ export default function Dashboard({ setActiveTab }) {
         </div>
       </div>
 
+
+      {metrics.isAllCompleted && (
+        <section className="rounded-3xl border border-emerald-300 dark:border-emerald-700 bg-gradient-to-br from-emerald-50 to-amber-50 dark:from-emerald-950/40 dark:to-amber-950/20 p-6 sm:p-8 shadow-sm space-y-4">
+          <div className="flex items-start gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
+              <CheckCircle2 className="w-7 h-7" />
+            </div>
+            <div className="flex-1">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-emerald-900 dark:text-emerald-100">
+                {language === 'ar' ? 'مبارك! لقد أتممت خطتك بنجاح' : 'Congratulations! You completed your plan'}
+              </h3>
+              <p className="text-sm text-emerald-800/90 dark:text-emerald-200/90 mt-1 leading-relaxed">
+                {language === 'ar'
+                  ? `أتممت ${metrics.totalSessionsCompleted} جلسة من أصل ${metrics.totalSessionsTarget} (${describePlan(plan, 'ar')}). يمكنك تنزيل شهادتك باللغتين العربية والإنجليزية.`
+                  : `You completed ${metrics.totalSessionsCompleted} of ${metrics.totalSessionsTarget} sessions (${describePlan(plan, 'en')}). You can download your certificate in Arabic and English.`}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button onClick={() => openCertificate('en')} className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-sm">
+              {language === 'ar' ? 'تحميل الشهادة (English)' : 'Download Certificate (English)'}
+            </button>
+            <button onClick={() => openCertificate('ar')} className="px-4 py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-sm font-bold border border-emerald-300">
+              {language === 'ar' ? 'تحميل الشهادة (العربية)' : 'Download Certificate (Arabic)'}
+            </button>
+            <button onClick={() => setShowNewPlan(v => !v)} className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold shadow-sm">
+              {language === 'ar' ? 'ابدأ برنامجًا جديدًا' : 'Start another plan'}
+            </button>
+          </div>
+
+          {showNewPlan && (
+            <div className="mt-2 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-emerald-200 dark:border-emerald-800 space-y-3">
+              <div className="text-sm font-bold text-slate-900 dark:text-white">{language === 'ar' ? 'برنامج جديد' : 'New plan'}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 space-y-1">
+                  <span>{language === 'ar' ? 'صفحات يوميًا (1-60)' : 'Pages per day (1-60)'}</span>
+                  <input type="number" min="1" max="60" value={newDailyPages} onChange={(e)=>setNewDailyPages(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+                </label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 space-y-1">
+                  <span>{language === 'ar' ? 'تكرارات لكل صفحة (1-20)' : 'Repetitions per page (1-20)'}</span>
+                  <input type="number" min="1" max="20" value={newRepetitions} onChange={(e)=>setNewRepetitions(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+                </label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 space-y-1">
+                  <span>{language === 'ar' ? 'صفحة البداية (1-604)' : 'Start page (1-604)'}</span>
+                  <input type="number" min="1" max="604" value={newStartPage} onChange={(e)=>setNewStartPage(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+                </label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 space-y-1">
+                  <span>{language === 'ar' ? 'صفحة النهاية (1-604)' : 'End page (1-604)'}</span>
+                  <input type="number" min="1" max="604" value={newEndPage} onChange={(e)=>setNewEndPage(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+                </label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 space-y-1 sm:col-span-2">
+                  <span>{language === 'ar' ? 'تاريخ البدء' : 'Start date'}</span>
+                  <input type="date" value={newStartDate} onChange={(e)=>setNewStartDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+                </label>
+              </div>
+              {(() => { const dp=normalizeDailyPages(newDailyPages); const rp=normalizeRepetitionsPerPage(newRepetitions); const r=normalizePageRange(newStartPage||1,newEndPage||TOTAL_QURAN_PAGES); const pages=(r.endPage-r.startPage+1); const days=dp?Math.ceil(pages/dp):null; if(!dp||!rp) return null; return <p className="text-[11px] text-emerald-800 dark:text-emerald-300">{language==='ar' ? `النطاق ${r.startPage}-${r.endPage} (${pages} صفحة) — ${days} يومًا، ${rp} تكرار لكل صفحة.` : `Range ${r.startPage}-${r.endPage} (${pages} pages) — ${days} days, ${rp} repetition(s) per page.`}</p>; })()}
+              {newPlanErr && <p className="text-xs text-rose-600 font-medium">{newPlanErr}</p>}
+              {newPlanMsg && <p className="text-xs text-emerald-700 font-medium">{newPlanMsg}</p>}
+              <div className="flex gap-2">
+                <button onClick={handleStartNewPlan} disabled={startingNewPlan} className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-bold">{startingNewPlan ? (language==='ar'?'جارٍ البدء...':'Starting...') : (language==='ar'?'تأكيد بدء البرنامج':'Confirm & start')}</button>
+                <button onClick={() => setShowNewPlan(false)} className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200">{language==='ar'?'إلغاء':'Cancel'}</button>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">{language==='ar'?'سيتم الاحتفاظ بالشهادات السابقة، وسيبدأ سجل جديد لهذه الخطة.':'Previous certificates are kept. A fresh session log starts for this new plan.'}</p>
+            </div>
+          )}
+        </section>
+      )}
       {/* 2. SPECIFIC USER REQUIREMENT: Daily Islamic Inspiration ON TOP of the task marking area */}
       {dailyInspiration && (
         <section className="rounded-3xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/60 p-6 sm:p-8 shadow-sm relative overflow-hidden">

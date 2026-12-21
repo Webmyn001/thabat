@@ -230,7 +230,7 @@ export function ProgramProvider({ children }) {
     }
   };
 
-  const updatePlan = async ({ planType = 'custom_pages', dailyPages, repetitionsPerPage, resetProgress = false }) => {
+  const updatePlan = async ({ planType = 'custom_pages', dailyPages, repetitionsPerPage, startPage, endPage, startDate, resetProgress = false }) => {
     if (!token) throw new Error('You must be signed in to update your plan.');
     const res = await fetch(`${API_BASE}/program/update-plan`, {
       method: 'POST',
@@ -238,7 +238,7 @@ export function ProgramProvider({ children }) {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       },
-      body: JSON.stringify({ planType, dailyPages, repetitionsPerPage, resetProgress })
+      body: JSON.stringify({ planType, dailyPages, repetitionsPerPage, startPage, endPage, startDate, resetProgress })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -246,6 +246,24 @@ export function ProgramProvider({ children }) {
       error.status = res.status;
       error.data = data;
       throw error;
+    }
+    applyProgramPayload(data);
+    return data;
+  };
+
+  const startNewPlan = async ({ dailyPages, repetitionsPerPage, startPage, endPage, startDate }) => {
+    if (!token) throw new Error('You must be signed in to start a new plan.');
+    const res = await fetch(`${API_BASE}/program/start-new-plan`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ dailyPages, repetitionsPerPage, startPage, endPage, startDate })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to start a new plan.');
     }
     applyProgramPayload(data);
     return data;
@@ -285,6 +303,7 @@ export function ProgramProvider({ children }) {
         undoSessionComplete,
         updateStartDate,
         updatePlan,
+        startNewPlan,
         setDayNote,
         toggleDarkMode,
         fetchProgramStatus,

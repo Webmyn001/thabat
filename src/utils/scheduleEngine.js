@@ -78,6 +78,21 @@ export function normalizeRepetitionsPerPage(value) {
   return int;
 }
 
+export function normalizeMushafPage(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const int = Math.round(n);
+  if (int < 1 || int > TOTAL_QURAN_PAGES) return null;
+  return int;
+}
+
+export function normalizePageRange(startPage, endPage) {
+  const start = normalizeMushafPage(startPage) ?? 1;
+  const end = normalizeMushafPage(endPage) ?? TOTAL_QURAN_PAGES;
+  if (start > end) return { startPage: end, endPage: start };
+  return { startPage: start, endPage: end };
+}
+
 export function formatRepetitionLabel(repetition, lang = 'en') {
   const n = Math.max(1, Number(repetition) || 1);
   if (lang === 'ar') {
@@ -96,30 +111,43 @@ export function getPlanConfig(enrolmentOrPlan = {}) {
   const dailyPages = normalizeDailyPages(enrolmentOrPlan?.dailyPages) || DEFAULT_DAILY_PAGES;
   const repetitionsPerPage = normalizeRepetitionsPerPage(enrolmentOrPlan?.repetitionsPerPage)
     || DEFAULT_REPETITIONS_PER_PAGE;
-  const totalDays = Math.ceil(TOTAL_QURAN_PAGES / dailyPages);
+  const range = normalizePageRange(enrolmentOrPlan?.startPage, enrolmentOrPlan?.endPage);
+  const startPage = range.startPage;
+  const endPage = range.endPage;
+  const totalPages = (endPage - startPage + 1);
+  const totalDays = Math.max(1, Math.ceil(totalPages / dailyPages));
 
   return {
     planType: 'custom_pages',
     dailyPages,
     repetitionsPerPage,
     sessionsPerDay: 2,
+    startPage,
+    endPage,
     totalDays,
-    totalPages: TOTAL_QURAN_PAGES,
+    totalPages,
   };
 }
 
 export function describePlan(plan, lang = 'en') {
   const cfg = getPlanConfig(plan);
+  const range = (cfg.startPage === 1 && cfg.endPage === TOTAL_QURAN_PAGES)
+    ? ''
+    : (lang === 'ar' ? `، من صفحة ${cfg.startPage} إلى ${cfg.endPage}` : `, pages ${cfg.startPage}-${cfg.endPage}`);
   if (lang === 'ar') {
-    return `خطة مرنة: ${cfg.dailyPages} صفحة يومياً، تُقرأ صباحاً ومساءً، مع ${cfg.repetitionsPerPage} تكرار للصفحة (${cfg.totalDays} يوماً)`;
+    return `خطة مرنة: ${cfg.dailyPages} صفحة يوميًا، صباحًا ومساءً، مع ${cfg.repetitionsPerPage} تكرار لكل صفحة (${cfg.totalDays} يومًا${range})`;
   }
-  return `Flexible plan: ${cfg.dailyPages} page${cfg.dailyPages === 1 ? '' : 's'}/day, morning + evening, ${cfg.repetitionsPerPage} repetition${cfg.repetitionsPerPage === 1 ? '' : 's'} per page (${cfg.totalDays} days)`;
+  return `Flexible plan: ${cfg.dailyPages} page${cfg.dailyPages === 1 ? '' : 's'}/day, morning + evening, ${cfg.repetitionsPerPage} repetition${cfg.repetitionsPerPage === 1 ? '' : 's'} per page (${cfg.totalDays} days${range})`;
 }
 
-function buildCustomPagesProgram(dailyPagesInput, repetitionsInput) {
+function buildCustomPagesProgram(dailyPagesInput, repetitionsInput, startPageInput = 1, endPageInput = TOTAL_QURAN_PAGES) {
   const pagesPerDay = normalizeDailyPages(dailyPagesInput) || DEFAULT_DAILY_PAGES;
   const repetitionsPerPage = normalizeRepetitionsPerPage(repetitionsInput) || DEFAULT_REPETITIONS_PER_PAGE;
-  const totalDays = Math.ceil(TOTAL_QURAN_PAGES / pagesPerDay);
+  const range = normalizePageRange(startPageInput, endPageInput);
+  const planStart = range.startPage;
+  const planEnd = range.endPage;
+  const totalPlanPages = (planEnd - planStart + 1);
+  const totalDays = Math.max(1, Math.ceil(totalPlanPages / pagesPerDay));
   const days = [];
 
   const buildSession = (dayNumber, type, startPage, endPage) => {
@@ -158,8 +186,8 @@ function buildCustomPagesProgram(dailyPagesInput, repetitionsInput) {
   };
 
   for (let dayNumber = 1; dayNumber <= totalDays; dayNumber++) {
-    const dayStart = (dayNumber - 1) * pagesPerDay + 1;
-    const dayEnd = Math.min(dayNumber * pagesPerDay, TOTAL_QURAN_PAGES);
+    const dayStart = planStart + (dayNumber - 1) * pagesPerDay;
+    const dayEnd = Math.min(planStart + (dayNumber * pagesPerDay) - 1, planEnd);
     const dayPageCount = dayEnd - dayStart + 1;
     const morningCount = Math.ceil(dayPageCount / 2);
     const morningEnd = dayStart + morningCount - 1;
@@ -182,7 +210,7 @@ function buildCustomPagesProgram(dailyPagesInput, repetitionsInput) {
       dayNumber,
       phase: 1,
       phaseTitleEn: `Flexible reading plan (${pagesPerDay} pages/day × ${repetitionsPerPage} repetitions)`,
-      phaseTitleAr: `خطة قراءة مرنة (${pagesPerDay} صفحة يومياً × ${repetitionsPerPage} تكرار)`,
+      phaseTitleAr: `خطة قراءة مرنة (${pagesPerDay} صفحة يوميًا × ${repetitionsPerPage} تكرار)`,
       phaseShortEn: 'Reading Plan',
       phaseShortAr: 'خطة القراءة',
       cycleNumber: 1,
@@ -207,10 +235,9 @@ function buildCustomPagesProgram(dailyPagesInput, repetitionsInput) {
   return days;
 }
 
-
 export function getProgramDays(planOrEnrolment) {
   const cfg = getPlanConfig(planOrEnrolment);
-  return buildCustomPagesProgram(cfg.dailyPages, cfg.repetitionsPerPage);
+  return buildCustomPagesProgram(cfg.dailyPages, cfg.repetitionsPerPage, cfg.startPage, cfg.endPage);
 }
 
 export function getAllSessions(planOrEnrolment) {
@@ -530,6 +557,9 @@ export function calculateScheduleMetrics(startDateStr, sessionsMap = {}, todayDa
     planType: meta.planType,
     dailyPages: meta.dailyPages,
     repetitionsPerPage: meta.repetitionsPerPage,
+    startPage: meta.startPage,
+    endPage: meta.endPage,
+    totalPlanPages: meta.totalPages,
     totalDays,
     activeDay,
     isAllCompleted,

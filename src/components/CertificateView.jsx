@@ -19,10 +19,19 @@ export default function CertificateView() {
   const { metrics } = useProgram();
 
   const [eligibilityData, setEligibilityData] = useState(null);
-  const [certLanguage, setCertLanguage] = useState(language);
+  const [certLanguage, setCertLanguage] = useState(() => {
+    try { return localStorage.getItem('thabat_cert_lang') || language; } catch { return language; }
+  });
   const [isGenerating, setIsGenerating] = useState(false);
   const [certificate, setCertificate] = useState(null);
   const [isPreview, setIsPreview] = useState(false);
+
+  useEffect(() => {
+    try {
+      const pref = localStorage.getItem('thabat_cert_lang');
+      if (pref === 'ar' || pref === 'en') setCertLanguage(pref);
+    } catch {}
+  }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -258,11 +267,11 @@ export default function CertificateView() {
               <p className="text-xs sm:text-base print:text-sm text-slate-700 max-w-2xl mx-auto leading-relaxed pt-2 print:pt-1">
                 {certLanguage === 'ar' ? (
                   <span>
-                    قد أتمّ بنجاح ومواظبة تامة برنامج «ثبات ضبط» لقراءة القرآن الكريم في <strong>{certificate?.totalDays || metrics.totalDays || 0} يوماً</strong>، مستكملاً <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} ورداً</strong> وفق الخطة المقررة، ساعياً إلى الدقة والإتقان والسيطرة في الحفظ.
+                    قد أتمّ بنجاح ومواظبة برنامج <strong>ثبات ضبط</strong> ضمن النطاق <strong>من صفحة {certificate?.startPage || 1} إلى {certificate?.endPage || 604}</strong>، بمعدل <strong>{certificate?.dailyPages || ''} صفحة/يوم</strong> و<strong>{certificate?.repetitionsPerPage || ''} تكرار لكل صفحة</strong>، على مدى <strong>{certificate?.totalDays || metrics.totalDays || 0} يومًا</strong>، مع إكمال <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} جلسة</strong> حسب الخطة المسجلة، سعيًا للدقة والإتقان والسيطرة في الحفظ.
                   </span>
                 ) : (
                   <span>
-                    has diligently and consistently completed the <strong>Thabat Dhabt Programme</strong> over <strong>{certificate?.totalDays || metrics.totalDays || 0} days</strong>, successfully completing <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} required sessions</strong> according to the registered plan, striving for precision, accuracy, and control in memorisation.
+                    has diligently and consistently completed the <strong>Thabat Dhabt Programme</strong> for <strong>pages {certificate?.startPage || 1} to {certificate?.endPage || 604}</strong>, at <strong>{certificate?.dailyPages || ''} page(s)/day</strong> with <strong>{certificate?.repetitionsPerPage || ''} repetition(s) per page</strong>, over <strong>{certificate?.totalDays || metrics.totalDays || 0} days</strong>, successfully completing <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} required sessions</strong> according to the registered plan, striving for precision, accuracy, and control in memorisation.
                   </span>
                 )}
               </p>

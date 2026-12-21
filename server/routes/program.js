@@ -9,8 +9,10 @@ import {
   getPlanConfig,
   normalizeDailyPages,
   normalizeRepetitionsPerPage,
+  normalizePageRange,
   DEFAULT_DAILY_PAGES,
   DEFAULT_REPETITIONS_PER_PAGE,
+  TOTAL_QURAN_PAGES,
 } from '../../src/utils/scheduleEngine.js';
 
 const router = express.Router();
@@ -22,6 +24,8 @@ function getOrCreateEnrolment(userId) {
       planType: 'custom_pages',
       dailyPages: DEFAULT_DAILY_PAGES,
       repetitionsPerPage: DEFAULT_REPETITIONS_PER_PAGE,
+      startPage: 1,
+      endPage: TOTAL_QURAN_PAGES,
     });
     enrolment = store.insert('enrolments', {
       userId,
@@ -29,6 +33,8 @@ function getOrCreateEnrolment(userId) {
       planType: defaultPlan.planType,
       dailyPages: defaultPlan.dailyPages,
       repetitionsPerPage: defaultPlan.repetitionsPerPage,
+      startPage: defaultPlan.startPage,
+      endPage: defaultPlan.endPage,
       totalDays: defaultPlan.totalDays,
       currentProgramDay: 1,
       currentPhase: 1,
@@ -42,11 +48,15 @@ function getOrCreateEnrolment(userId) {
     if (enrolment.planType !== activePlan.planType
       || Number(enrolment.dailyPages || 0) !== activePlan.dailyPages
       || Number(enrolment.repetitionsPerPage || 0) !== activePlan.repetitionsPerPage
+      || Number(enrolment.startPage || 1) !== activePlan.startPage
+      || Number(enrolment.endPage || TOTAL_QURAN_PAGES) !== activePlan.endPage
       || Number(enrolment.totalDays || 0) !== activePlan.totalDays) {
       enrolment = store.update('enrolments', e => e.userId === userId, {
         planType: activePlan.planType,
         dailyPages: activePlan.dailyPages,
         repetitionsPerPage: activePlan.repetitionsPerPage,
+        startPage: activePlan.startPage,
+        endPage: activePlan.endPage,
         totalDays: activePlan.totalDays,
       }) || { ...enrolment, ...activePlan };
     }
@@ -243,7 +253,7 @@ router.post('/update-start-date', authenticateToken, (req, res) => {
 router.post('/update-plan', authenticateToken, (req, res) => {
   try {
     const userId = req.user.id;
-    const { planType, dailyPages, repetitionsPerPage, resetProgress } = req.body;
+    const { planType, dailyPages, repetitionsPerPage, startPage, endPage, startDate, resetProgress } = req.body;
 
     const enrolment = getOrCreateEnrolment(userId);
     const existingLogs = store.find('sessionLogs', s => s.userId === userId && s.isCompleted);
@@ -254,6 +264,8 @@ router.post('/update-plan', authenticateToken, (req, res) => {
 
     const dailyPagesProvided = dailyPages !== undefined && dailyPages !== null && dailyPages !== '';
     const repetitionsProvided = repetitionsPerPage !== undefined && repetitionsPerPage !== null && repetitionsPerPage !== '';
+    const startPageProvided = startPage !== undefined && startPage !== null && startPage !== '';
+    const endPageProvided = endPage !== undefined && endPage !== null && endPage !== '';
 
     const normalizedPages = dailyPagesProvided
       ? normalizeDailyPages(dailyPages)
@@ -269,16 +281,38 @@ router.post('/update-plan', authenticateToken, (req, res) => {
       return res.status(400).json({ error: "Please choose a valid repetition target between 1 and 20 times per page." });
     }
 
+    const range = normalizePageRange(
+      startPageProvided ? startPage : (enrolment.startPage || 1),
+      endPageProvided ? endPage : (enrolment.endPage || TOTAL_QURAN_PAGES)
+    );
+    if ((startPageProvided && (Number(startPage) < 1 || Number(startPage) > TOTAL_QURAN_PAGES)) ||
+        (endPageProvided && (Number(endPage) < 1 || Number(endPage) > TOTAL_QURAN_PAGES))) {
+      return res.status(400).json({ error: `Start/end page must be between 1 and ${TOTAL_QURAN_PAGES}.` });
+    }
+
     const nextPlan = getPlanConfig({
       planType: 'custom_pages',
       dailyPages: normalizedPages,
       repetitionsPerPage: normalizedRepetitions,
+      startPage: range.startPage,
+      endPage: range.endPage,
     });
+
+    let nextStartDate = enrolment.startDate;
+    if (startDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+        return res.status(400).json({ error: "Please provide a valid programme start date." });
+      }
+      nextStartDate = startDate;
+    }
 
     const currentPlan = getPlanConfig(enrolment);
     const samePlan = currentPlan.planType === nextPlan.planType
       && currentPlan.dailyPages === nextPlan.dailyPages
-      && currentPlan.repetitionsPerPage === nextPlan.repetitionsPerPage;
+      && currentPlan.repetitionsPerPage === nextPlan.repetitionsPerPage
+      && currentPlan.startPage === nextPlan.startPage
+      && currentPlan.endPage === nextPlan.endPage
+      && (nextStartDate || enrolment.startDate) === (enrolment.startDate || nextStartDate);
     if (samePlan) {
       const plan = getPlanConfig(enrolment);
       return res.json({
@@ -304,7 +338,10 @@ router.post('/update-plan', authenticateToken, (req, res) => {
       planType: nextPlan.planType,
       dailyPages: nextPlan.dailyPages,
       repetitionsPerPage: nextPlan.repetitionsPerPage,
+      startPage: nextPlan.startPage,
+      endPage: nextPlan.endPage,
       totalDays: nextPlan.totalDays,
+      startDate: nextStartDate,
       isCompleted: false,
       completedAt: null,
       currentProgramDay: 1,
@@ -327,6 +364,72 @@ router.post('/update-plan', authenticateToken, (req, res) => {
   } catch (err) {
     console.error("Update plan error:", err);
     res.status(500).json({ error: "Failed to update reading plan." });
+  }
+});
+
+// POST /api/program/start-new-plan
+// Starts a fresh plan (optionally after completion). Preserves certificates, resets session logs.
+router.post('/start-new-plan', authenticateToken, (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { dailyPages, repetitionsPerPage, startPage, endPage, startDate } = req.body || {};
+
+    const normalizedPages = normalizeDailyPages(dailyPages ?? DEFAULT_DAILY_PAGES) || DEFAULT_DAILY_PAGES;
+    const normalizedRepetitions = normalizeRepetitionsPerPage(repetitionsPerPage ?? DEFAULT_REPETITIONS_PER_PAGE) || DEFAULT_REPETITIONS_PER_PAGE;
+    const range = normalizePageRange(startPage ?? 1, endPage ?? TOTAL_QURAN_PAGES);
+    if ((startPage !== undefined && startPage !== null && startPage !== '' && (Number(startPage) < 1 || Number(startPage) > TOTAL_QURAN_PAGES)) ||
+        (endPage !== undefined && endPage !== null && endPage !== '' && (Number(endPage) < 1 || Number(endPage) > TOTAL_QURAN_PAGES))) {
+      return res.status(400).json({ error: `Start/end page must be between 1 and ${TOTAL_QURAN_PAGES}.` });
+    }
+
+    let nextStartDate = formatDate(new Date());
+    if (startDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+        return res.status(400).json({ error: "Please provide a valid programme start date." });
+      }
+      nextStartDate = startDate;
+    }
+
+    const nextPlan = getPlanConfig({
+      planType: 'custom_pages',
+      dailyPages: normalizedPages,
+      repetitionsPerPage: normalizedRepetitions,
+      startPage: range.startPage,
+      endPage: range.endPage,
+    });
+
+    // Preserve certificates; reset current plan progress.
+    store.deleteMany('sessionLogs', s => s.userId === userId);
+    const existing = store.findOne('enrolments', e => e.userId === userId);
+    const payload = {
+      userId,
+      startDate: nextStartDate,
+      planType: nextPlan.planType,
+      dailyPages: nextPlan.dailyPages,
+      repetitionsPerPage: nextPlan.repetitionsPerPage,
+      startPage: nextPlan.startPage,
+      endPage: nextPlan.endPage,
+      totalDays: nextPlan.totalDays,
+      currentProgramDay: 1,
+      currentPhase: 1,
+      isCompleted: false,
+      completedAt: null,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const enrolment = existing
+      ? (store.update('enrolments', e => e.userId === userId, payload) || { ...existing, ...payload })
+      : store.insert('enrolments', { ...payload, createdAt: new Date().toISOString() });
+
+    res.json({
+      message: "New plan started successfully.",
+      enrolment: { ...enrolment, ...nextPlan },
+      plan: nextPlan,
+      ...buildPlanStatusPayload(userId)
+    });
+  } catch (err) {
+    console.error("Start new plan error:", err);
+    res.status(500).json({ error: "Failed to start a new plan." });
   }
 });
 
