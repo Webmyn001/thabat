@@ -51,15 +51,31 @@ export function ProgramProvider({ children }) {
   }, [darkMode]);
 
   const fetchDailyInspiration = useCallback(async () => {
+    const FALLBACKS = [
+      { category: 'hadith', arabicText: 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ', englishText: 'Actions are judged by intentions.', sourceReference: 'Sahih al-Bukhari 1; Sahih Muslim 1907', attribution: 'Prophet Muhammad ﷺ' },
+      { category: 'quran', arabicText: 'وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا', englishText: 'And recite the Qur’an with measured recitation.', sourceReference: "Surah Al-Muzzammil 73:4", attribution: 'Qur’an' },
+      { category: 'hadith', arabicText: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ', englishText: 'The best of you are those who learn the Qur’an and teach it.', sourceReference: 'Sahih al-Bukhari 5027', attribution: 'Prophet Muhammad ﷺ' },
+    ];
+    const pickFallback = () => {
+      const d = new Date();
+      const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      let sum = 0;
+      for (let i = 0; i < key.length; i++) sum += key.charCodeAt(i);
+      return FALLBACKS[sum % FALLBACKS.length];
+    };
     try {
       const res = await fetch(`${API_BASE}/inspirations/daily`);
       if (res.ok) {
         const data = await res.json();
-        setDailyInspiration(data.reminder);
+        if (data?.reminder) {
+          setDailyInspiration(data.reminder);
+          return;
+        }
       }
     } catch (err) {
       console.warn("Could not fetch daily inspiration from server:", err);
     }
+    setDailyInspiration((prev) => prev || pickFallback());
   }, []);
 
   useEffect(() => {

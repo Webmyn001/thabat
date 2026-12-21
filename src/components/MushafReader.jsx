@@ -519,7 +519,7 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
             type="button"
             onClick={goNext}
             disabled={atEnd}
-            className={`${navButtonClass} bg-emerald-600 !text-white border-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500`}
+            className={`${navButtonClass} !bg-emerald-600 !text-white !border-emerald-600 hover:!bg-emerald-700 dark:!bg-emerald-600 dark:hover:!bg-emerald-500`}
             aria-label={isRtl ? 'التالي' : 'Next'}
           >
             <span>{language === 'ar' ? 'التالي' : 'Next'}</span>

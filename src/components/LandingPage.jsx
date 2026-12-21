@@ -8,6 +8,7 @@ import {
   Calendar, 
   ShieldCheck, 
   Flame, 
+  Trophy,
   Award, 
   Clock, 
   HelpCircle,
@@ -111,6 +112,46 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
         </div>
       </section>
 
+      {/* Daily inspiration + feature strip */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 -mt-8 sm:-mt-10 relative z-10">
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+            <Flame className="w-4 h-4" />
+            <span>{language === 'ar' ? 'إلهام يومي' : 'Daily inspiration'}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {language === 'ar' ? 'تذكير إسلامي يتجدد كل يوم ليحفزك على الثبات في الحفظ والمراجعة.' : 'A fresh Islamic reminder every day to keep you steady in memorisation and revision.'}
+          </p>
+        </div>
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+            <Layers className="w-4 h-4" />
+            <span>{language === 'ar' ? 'نطاق مخصص ومدة تلقائية' : 'Custom range, auto duration'}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {language === 'ar' ? 'اختر صفحة البداية والنهاية (مثلاً 200 إلى 604)، وتحسب الخطة أيامها تلقائيًا.' : 'Pick a start and end page (e.g. 200 to 604), and the plan calculates its duration for you.'}
+          </p>
+        </div>
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+            <Award className="w-4 h-4" />
+            <span>{language === 'ar' ? 'شهادة عربية وإنجليزية' : 'Arabic & English certificate'}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {language === 'ar' ? 'تحمل الشهادة الصفحات التي أتممتها وخطتك، ويمكن تنزيلها بالعربية أو الإنجليزية.' : 'Your certificate shows the exact pages and plan you completed, downloadable in Arabic or English.'}
+          </p>
+        </div>
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+            <Trophy className="w-4 h-4" />
+            <span>{language === 'ar' ? 'لوحة المتصدرين وخطة جديدة' : 'Leaderboard & new plan'}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {language === 'ar' ? 'قارن التزامك مع الآخرين، وبعد الإتمام ابدأ خطة جديدة بنطاق وعدد صفحات جديد.' : 'Compare consistency with others, then start another plan with a new range and page count after finishing.'}
+          </p>
+        </div>
+      </section>
+
       {/* 2. About the Programme */}
       <section id="about-program" className="p-8 sm:p-12 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
         <div className="max-w-3xl space-y-4">
@@ -187,9 +228,14 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               </div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">{t('phase1Scope')}</h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{t('phase1Desc')}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                {language === 'ar'
+                  ? 'يمكنك البدء من أول المصحف أو اختيار نطاق مخصص (مثال: من صفحة 200 إلى 604). إذا تركته فارغًا يبدأ من الصفحة 1.'
+                  : 'Start from the beginning or choose a custom range (example: page 200 to 604). Leave it blank to start from page 1.'}
+              </p>
             </div>
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              {language === 'ar' ? 'من 1 إلى 60 صفحة يوميًا' : '1–60 pages per day'}
+              {language === 'ar' ? '1-60 صفحة يوميًا • نطاق مخصص' : '1-60 pages/day • custom range'}
             </div>
           </div>
 
@@ -217,7 +263,7 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{t('phase3Desc')}</p>
             </div>
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-violet-700 dark:text-violet-400">
-              {language === 'ar' ? 'تكرار (Tikrar) من 1 إلى 20' : 'Tikrar: 1–20 repetitions per page'}
+              {language === 'ar' ? 'تكرار (Tikrar) من 1 إلى 20' : 'Tikrar: 1-20 repetitions per page'}
             </div>
           </div>
 
@@ -231,7 +277,7 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{t('phase4Desc')}</p>
             </div>
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-orange-700 dark:text-orange-400">
-              {language === 'ar' ? 'نسبة الثبات = المكتمل ÷ المتوقع' : 'Consistency = completed ÷ expected'}
+              {language === 'ar' ? 'نسبة الالتزام = المكتمل ÷ المتوقع' : 'Consistency = completed ÷ expected'}
             </div>
           </div>
 
@@ -243,11 +289,17 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               </div>
               <h3 className="text-base sm:text-xl font-bold text-white">{t('phase5Scope')}</h3>
               <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">{t('phase5Desc')}</p>
+              <p className="text-xs sm:text-sm text-emerald-100/85 leading-relaxed">
+                {language === 'ar'
+                  ? 'عند إتمام الخطة تظهر رسالة تهنئة، ويمكنك تنزيل شهادتك بالعربية أو الإنجليزية. ويمكنك بعد ذلك بدء برنامج جديد باختيار نطاق وصفحات جديدة.'
+                  : 'When you finish, you get a congratulations message and can download your certificate in Arabic or English. You can then start another plan with a new range and pace.'}
+              </p>
             </div>
             <div className="pt-3 border-t border-white/15 text-xs font-semibold text-amber-300 flex flex-wrap gap-3">
               <span>{language === 'ar' ? 'ملخص الخطة' : 'Plan summary'}</span>
-              <span>• {language === 'ar' ? 'نسبة الثبات' : 'Consistency score'}</span>
-              <span>• {language === 'ar' ? 'شهادة عند الإتمام' : 'Certificate on completion'}</span>
+              <span>• {language === 'ar' ? 'نسبة الالتزام' : 'Consistency score'}</span>
+              <span>• {language === 'ar' ? 'شهادة بالعربية/الإنجليزية' : 'Certificate (AR/EN)'}</span>
+              <span>• {language === 'ar' ? 'ابدأ برنامجًا جديدًا' : 'Start another plan'}</span>
             </div>
           </div>
 
@@ -302,6 +354,10 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
             <li className="flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <span>{t('benefit5')}</span>
+            </li>
+            <li className="flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <span>{language === 'ar' ? 'اختر نطاق صفحاتك (من أي صفحة إلى أي صفحة) مع حساب تلقائي لمدة الخطة، واحصل على شهادة تحمل ما أنجزته بالضبط.' : 'Choose your own page range (from any page to any page) with automatic duration calculation, and get a certificate showing exactly what you completed.'}</span>
             </li>
           </ul>
         </div>

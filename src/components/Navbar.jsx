@@ -171,15 +171,15 @@ export default function Navbar({ activeTab, setActiveTab, onOpenLogin, onOpenReg
               </button>
             )}
 
-            {/* Language Switcher (EN / العربية) */}
+            {/* Language Switcher */}
             <button
               onClick={toggleLanguage}
-              title={language === 'en' ? "التحويل إلى العربية" : "Switch to English"}
-              aria-label={language === 'en' ? "التحويل إلى العربية" : "Switch to English"}
-              className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              title={language === 'en' ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}
+              aria-label={language === 'en' ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}
+              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
+              <span className="inline">{language === 'en' ? 'العربية' : 'English'}</span>
               <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span className="hidden 2xl:inline">{language === 'en' ? 'العربية' : 'EN'}</span>
             </button>
 
             {/* Dark Mode Toggle */}
