@@ -88,10 +88,10 @@ export default function Navbar({ activeTab, setActiveTab, onOpenLogin, onOpenReg
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="font-black text-base sm:text-xl text-slate-900 dark:text-white tracking-tight">
-                  THABĀT
+                  {language === 'ar' ? 'ثبات ضبط' : 'Thabat Dhabt'}
                 </span>
                 <span className="hidden min-[380px]:inline font-arabic text-emerald-700 dark:text-emerald-400 font-bold text-base sm:text-lg">
-                  | ثبات
+                  | {language === 'ar' ? 'Thabat Dhabt' : 'ثبات ضبط'}
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 hidden xl:block font-medium truncate">
@@ -276,7 +276,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenLogin, onOpenReg
                 </div>
                 <div className="min-w-0">
                   <div className="font-black text-sm text-slate-900 dark:text-white truncate">
-                    THABĀT <span className="font-arabic text-emerald-700 dark:text-emerald-400">| ثبات</span>
+                    {language === 'ar' ? 'ثبات ضبط' : 'Thabat Dhabt'} <span className="font-arabic text-emerald-700 dark:text-emerald-400">| {language === 'ar' ? 'Thabat Dhabt' : 'ثبات ضبط'}</span>
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                     {t('descriptor')}

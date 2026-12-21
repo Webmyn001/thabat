@@ -22,7 +22,7 @@ services:
       - key: BREVO_SMTP_KEY
         sync: false
       - key: EMAIL_FROM
-        value: "THABĀT | ثبات <bellomuhyideen0001@gmail.com>"
+        value: "Thabat Dhabt | ثبات ضبط <bellomuhyideen0001@gmail.com>"
       - key: JWT_SECRET
         generateValue: true
       - key: MONGODB_URI
@@ -49,4 +49,4 @@ services:
       - key: VITE_API_URL
         value: https://thabat-backend-f973.onrender.com/api
       - key: VITE_APP_NAME
-        value: "THABĀT | ثبات"
+        value: "Thabat Dhabt | ثبات ضبط"

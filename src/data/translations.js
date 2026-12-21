@@ -1,11 +1,11 @@
 export const TRANSLATIONS = {
   en: {
     // Branding
-    appName: "THABĀT",
-    appNameAr: "ثبات",
-    brandTitle: "THABĀT | ثبات",
-    tagline: "Strengthening Hifz Through Consistency.",
-    descriptor: "Qur'an Reading Programme",
+    appName: "Thabat Dhabt",
+    appNameAr: "ثبات ضبط",
+    brandTitle: "Thabat Dhabt | ثبات ضبط",
+    tagline: "Precision, accuracy and control in memorisation.",
+    descriptor: "A Qur'an Memorisation & Reading Programme",
     freeBadge: "100% Free Programme • For the Sake of Allah",
     purposeTitle: "Core Purpose",
     purposeDesc: "A structured, personal Qur'an reading plan that helps you read with consistency through daily morning and evening sessions and repetition (Tikrar).",
@@ -24,16 +24,16 @@ export const TRANSLATIONS = {
     navLeaderboard: "Leaderboard",
 
     // Landing Page
-    heroTitle: "THABĀT | ثبات",
-    heroSubtitle: "Qur'an Reading Programme",
-    heroDesc: "A flexible Qur'an reading programme where you choose your daily pages and repetitions, follow morning and evening sessions, and track your consistency over time.",
+    heroTitle: "Thabat Dhabt | ثبات ضبط",
+    heroSubtitle: "Precision, accuracy and control in memorisation",
+    heroDesc: "A flexible Qur'an reading and memorisation programme where you choose your daily pages and repetitions, follow morning and evening sessions, and track your consistency over time.",
     heroCtaJoin: "Join the Programme",
     heroCtaLearn: "Learn How It Works",
     heroCtaLogin: "Participant Login",
 
     aboutTitle: "A Consistent Qur'an Reading Habit",
     aboutP1: "Reading the Noble Qur'an regularly brings calm, guidance, and steadiness to the heart. Consistency is easier when you have a clear daily plan.",
-    aboutP2: "THABĀT (ثبات) helps you build that consistency with a simple personal plan: choose how many pages to read each day, repeat each page with Tikrar, and complete a morning and evening session every day.",
+    aboutP2: "Thabat Dhabt (ثبات ضبط) helps you build that consistency with a simple personal plan: choose how many pages to read each day, repeat each page with Tikrar, and complete a morning and evening session every day.",
 
     phasesTitle: "How the Programme Works",
     quranCompletionLabel: "Your Plan, Your Pace",
@@ -61,7 +61,7 @@ export const TRANSLATIONS = {
     phase5Desc: "When you complete your registered reading plan, you can generate a certificate showing your plan summary and consistency score.",
 
     audienceTitle: "Who Can Participate?",
-    audienceDesc: "THABĀT is for anyone who wants a structured, personal Qur'an reading routine. Set a plan that fits your capacity and build consistency one day at a time.",
+    audienceDesc: "Thabat Dhabt is for anyone who wants a structured, personal Qur'an reading routine. Set a plan that fits your capacity and build consistency one day at a time.",
 
     benefitsTitle: "Programme Benefits",
     benefit1: "Flexible daily plan: choose 1–60 pages per day and adjust the pace to your capacity.",
@@ -74,7 +74,7 @@ export const TRANSLATIONS = {
     faq1Q: "Who can participate?",
     faq1A: "Anyone who wants a consistent Qur'an reading routine. You choose a daily page target and repetitions that fit you.",
     faq2Q: "Can I join at any time?",
-    faq2A: "Yes. THABĀT is open year-round. You can start on the date you choose and follow your personal plan.",
+    faq2A: "Yes. Thabat Dhabt is open year-round. You can start on the date you choose and follow your personal plan.",
     faq3Q: "What happens if I miss a day or a session?",
     faq3A: "Your progress is tracked honestly. Missed sessions affect your consistency score, and you can continue from where you are with your plan.",
     faq4Q: "What does the certificate show?",
@@ -82,7 +82,7 @@ export const TRANSLATIONS = {
 
     // Registration & Login
     regTitle: "Create Your Participant Account",
-    regDesc: "Begin your personal Qur'an reading plan on THABĀT.",
+    regDesc: "Begin your personal Qur'an reading plan on Thabat Dhabt.",
     fullName: "Full Name",
     email: "Email Address",
     phone: "Phone Number",
@@ -171,7 +171,7 @@ export const TRANSLATIONS = {
     // Certificate
     certTitle: "Certificate of Programme Completion",
     certIneligibleTitle: "Certificate Locked",
-    certIneligibleDesc: "To unlock your official THABĀT Certificate of Completion, you must finish all days and required sessions in your registered reading plan.",
+    certIneligibleDesc: "To unlock your official Thabat Dhabt Certificate of Completion, you must finish all days and required sessions in your registered reading plan.",
     sessionsLeft: "sessions remaining",
     certScore: "Consistency Score",
     certGrade: "Graduation Honour",
@@ -228,11 +228,11 @@ export const TRANSLATIONS = {
     supportPhone: "Direct Phone Call",
     supportAvailable: "Always available to assist participants for the sake of Allah.",
     whatsappSupportTooltip: "WhatsApp Support (+234 916 402 8709)",
-    whatsappPretext: "Assalamu Alaikum, I need support with the THABĀT Qur'an Reading Programme.",
+    whatsappPretext: "Assalamu Alaikum, I need support with the Thabat Dhabt programme.",
 
     // Admin Auth
     adminLoginTitle: "Administrator Console Login",
-    adminLoginDesc: "Sign in with your admin credentials to access the THABĀT administrative console.",
+    adminLoginDesc: "Sign in with your admin credentials to access the Thabat Dhabt administrative console.",
     adminPurposeTitle: "Admin Access",
     adminPurposeDesc: "Manage participants, review completion metrics, curate daily inspirations, and configure platform settings.",
     switchToAdminLogin: "Administrator Portal Sign In",
@@ -255,8 +255,8 @@ export const TRANSLATIONS = {
     tikrarPrompt: "Tikrar means repeating each page. Choose how many repetitions per page (1–20).",
     pageOf: "Page {current} of {total}",
     installApp: "Install App",
-    installPromptTitle: "Install THABĀT",
-    installPromptDesc: "Install THABĀT on your device for quick access and a smoother reading experience.",
+    installPromptTitle: "Install Thabat Dhabt",
+    installPromptDesc: "Install Thabat Dhabt on your device for quick access and a smoother reading experience.",
     installButton: "Install",
     installDismiss: "Not now",
     installIosHint: "On iPhone/iPad: tap Share, then \"Add to Home Screen\".",
@@ -271,11 +271,11 @@ export const TRANSLATIONS = {
 
   ar: {
     // Branding
-    appName: "ثبات",
-    appNameAr: "ثبات",
-    brandTitle: "ثبات | THABĀT",
-    tagline: "ترسيخ الحفظ بدوام المداومة.",
-    descriptor: "برنامج قراءة القرآن الكريم",
+    appName: "ثبات ضبط",
+    appNameAr: "ثبات ضبط",
+    brandTitle: "ثبات ضبط | Thabat Dhabt",
+    tagline: "الدقة والإتقان والسيطرة في الحفظ.",
+    descriptor: "برنامج قراءة القرآن وحفظه بإتقان",
     freeBadge: "برنامج مجاني 100% • لوجه الله تعالى",
     purposeTitle: "الهدف الأساسي",
     purposeDesc: "خطة شخصية منظمة لقراءة القرآن الكريم تساعدك على الثبات من خلال جلسة صباحية وجلسة مسائية يوميًا مع التكرار (تكرار).",
@@ -294,16 +294,16 @@ export const TRANSLATIONS = {
     navLeaderboard: "لوحة الترتيب",
 
     // Landing Page
-    heroTitle: "ثبات | THABĀT",
-    heroSubtitle: "برنامج قراءة القرآن الكريم",
-    heroDesc: "برنامج مرن لقراءة القرآن الكريم تختار فيه عدد الصفحات اليومية وعدد مرات التكرار، مع جلسة صباحية وجلسة مسائية يوميًا ومتابعة للثبات والاستمرار.",
+    heroTitle: "ثبات ضبط | Thabat Dhabt",
+    heroSubtitle: "الدقة والإتقان والسيطرة في الحفظ",
+    heroDesc: "برنامج مرن لقراءة القرآن الكريم وحفظه، تختار فيه عدد الصفحات اليومية وعدد مرات التكرار، مع جلسة صباحية وجلسة مسائية يوميًا ومتابعة للثبات والاستمرار.",
     heroCtaJoin: "ابدأ رحلة القراءة",
     heroCtaLearn: "تعرّف على البرنامج",
     heroCtaLogin: "دخول المشاركين",
 
     aboutTitle: "عادة ثابتة لقراءة القرآن",
     aboutP1: "قراءة القرآن الكريم بانتظام تُنبت في القلب سكينةً وهدى وثباتًا. ويسهُل الاستمرار عندما تكون لديك خطة يومية واضحة.",
-    aboutP2: "يساعدك برنامج «ثبات» على بناء هذه العادة بخطة شخصية بسيطة: اختر عدد الصفحات اليومية، وكرّر كل صفحة بتكرار مناسب، وأكمل جلسة صباحية وجلسة مسائية كل يوم.",
+    aboutP2: "يساعدك برنامج «ثبات ضبط» على بناء هذه العادة بخطة شخصية بسيطة: اختر عدد الصفحات اليومية، وكرّر كل صفحة بتكرار مناسب، وأكمل جلسة صباحية وجلسة مسائية كل يوم.",
 
     phasesTitle: "كيف يعمل البرنامج",
     quranCompletionLabel: "خطتك على قدر طاقتك",
@@ -331,7 +331,7 @@ export const TRANSLATIONS = {
     phase5Desc: "عند إكمال خطتك المسجلة يمكنك إصدار شهادة تُظهر ملخص خطتك ونسبة الثبات.",
 
     audienceTitle: "من يمكنه المشاركة؟",
-    audienceDesc: "برنامج ثبات مخصص لكل من يريد روتينًا شخصيًا منظمًا لقراءة القرآن الكريم. اختر خطة تناسب طاقتك وابنِ الاستمرار يومًا بعد يوم.",
+    audienceDesc: "برنامج «ثبات ضبط» مخصص لكل من يريد روتينًا شخصيًا منظمًا لقراءة القرآن الكريم. اختر خطة تناسب طاقتك وابنِ الاستمرار يومًا بعد يوم.",
 
     benefitsTitle: "مزايا البرنامج",
     benefit1: "خطة يومية مرنة: اختر من 1 إلى 60 صفحة يوميًا بحسب طاقتك.",
@@ -344,7 +344,7 @@ export const TRANSLATIONS = {
     faq1Q: "من يمكنه المشاركة؟",
     faq1A: "كل من يريد روتينًا ثابتًا لقراءة القرآن الكريم. اختر عدد الصفحات والتكرار المناسب لك.",
     faq2Q: "هل يمكنني البدء في أي وقت؟",
-    faq2A: "نعم. برنامج ثبات متاح على مدار العام، ويمكنك البدء في التاريخ الذي تختاره واتباع خطتك الشخصية.",
+    faq2A: "نعم. برنامج ثبات ضبط متاح على مدار العام، ويمكنك البدء في التاريخ الذي تختاره واتباع خطتك الشخصية.",
     faq3Q: "ماذا يحدث إذا فاتني يوم أو جلسة؟",
     faq3A: "يُسجَّل تقدمك بوضوح. الجلسات الفائتة تؤثر في نسبة الثبات، ويمكنك الاستمرار من حيث وصلت وفق خطتك.",
     faq4Q: "ماذا تُظهر الشهادة؟",
@@ -352,7 +352,7 @@ export const TRANSLATIONS = {
 
     // Registration & Login
     regTitle: "إنشاء حساب مشارك جديد",
-    regDesc: "ابدأ خطة قراءة القرآن الشخصية على ثبات.",
+    regDesc: "ابدأ خطة قراءة القرآن الشخصية على ثبات ضبط.",
     fullName: "الاسم الكامل",
     email: "البريد الإلكتروني",
     phone: "رقم الهاتف",
@@ -441,7 +441,7 @@ export const TRANSLATIONS = {
     // Certificate
     certTitle: "شهادة إتمام برنامج قراءة القرآن الكريم",
     certIneligibleTitle: "الشهادة غير متاحة حاليًا",
-    certIneligibleDesc: "للحصول على شهادة ثبات الرسمية، يجب إتمام كافة أيام وجلسات خطة القراءة المسجلة.",
+    certIneligibleDesc: "للحصول على شهادة ثبات ضبط الرسمية، يجب إتمام كافة أيام وجلسات خطة القراءة المسجلة.",
     sessionsLeft: "جلسات متبقية للإتمام",
     certScore: "معدل الالتزام والثبات",
     certGrade: "القدر العام",
@@ -498,11 +498,11 @@ export const TRANSLATIONS = {
     supportPhone: "الاتصال الهاتفي المباشر",
     supportAvailable: "في خدمتكم دائمًا لمساعدة طلاب كتاب الله تعالى.",
     whatsappSupportTooltip: "الدعم عبر واتساب (+234 916 402 8709)",
-    whatsappPretext: "السلام عليكم ورحمة الله، أحتاج إلى مساعدة واستفسار بخصوص برنامج ثبات لقراءة القرآن الكريم.",
+    whatsappPretext: "السلام عليكم ورحمة الله، أحتاج إلى مساعدة واستفسار بخصوص برنامج ثبات ضبط.",
 
     // Admin Auth
     adminLoginTitle: "تسجيل دخول المشرف / الإدارة",
-    adminLoginDesc: "سجّل دخولك بحساب الإدارة للوصول إلى لوحة التحكم الإدارية لمنصة ثبات.",
+    adminLoginDesc: "سجّل دخولك بحساب الإدارة للوصول إلى لوحة التحكم الإدارية لمنصة ثبات ضبط.",
     adminPurposeTitle: "بوابة المشرفين",
     adminPurposeDesc: "إدارة المشاركين، متابعة الإنجاز، تحديث التذكيرات اليومية، وضبط إعدادات المنصة.",
     switchToAdminLogin: "دخول المشرفين والإدارة",
@@ -525,8 +525,8 @@ export const TRANSLATIONS = {
     tikrarPrompt: "التكرار (Tikrar) يعني إعادة قراءة الصفحة. اختر عدد مرات التكرار لكل صفحة (من 1 إلى 20).",
     pageOf: "الصفحة {current} من {total}",
     installApp: "تثبيت التطبيق",
-    installPromptTitle: "ثبّت تطبيق ثبات",
-    installPromptDesc: "ثبّت ثبات على جهازك للوصول السريع وتجربة قراءة أسهل.",
+    installPromptTitle: "ثبّت تطبيق ثبات ضبط",
+    installPromptDesc: "ثبّت ثبات ضبط على جهازك للوصول السريع وتجربة قراءة أسهل.",
     installButton: "تثبيت",
     installDismiss: "لاحقًا",
     installIosHint: "على iPhone/iPad: اضغط مشاركة ثم \"إضافة إلى الشاشة الرئيسية\".",

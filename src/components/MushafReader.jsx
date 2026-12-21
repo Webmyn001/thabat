@@ -1,8 +1,55 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, BookOpen, AlertCircle, Loader2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, BookOpen, AlertCircle, Loader2, Type } from 'lucide-react';
 import { formatRepetitionLabel, normalizeRepetitionsPerPage } from '../utils/scheduleEngine';
 
 const pageCache = new Map();
+
+const MUSHAF_FONTS = [
+  {
+    key: 'amiri_quran',
+    label: 'Amiri Quran',
+    labelAr: 'أميري قرآن',
+    css: "'Amiri Quran', 'Amiri', 'Scheherazade New', serif",
+    note: 'Amiri Quran',
+  },
+  {
+    key: 'uthmanic_hafs',
+    label: 'Uthmanic Hafs',
+    labelAr: 'عثماني حفص',
+    css: "'Uthmanic Hafs', 'Amiri Quran', 'Scheherazade New', serif",
+    note: 'KFGQPC-style',
+  },
+  {
+    key: 'scheherazade',
+    label: 'Scheherazade New',
+    labelAr: 'شهرزاد',
+    css: "'Scheherazade New', 'Amiri Quran', serif",
+    note: 'SIL',
+  },
+  {
+    key: 'noto_naskh',
+    label: 'Noto Naskh Arabic',
+    labelAr: 'نوتو نسخ',
+    css: "'Noto Naskh Arabic', 'Scheherazade New', serif",
+    note: 'Noto Naskh',
+  },
+  {
+    key: 'lateef',
+    label: 'Lateef',
+    labelAr: 'لطيف',
+    css: "'Lateef', 'Scheherazade New', serif",
+    note: 'Lateef',
+  },
+];
+
+const FONT_STORAGE_KEY = 'thabat_mushaf_font';
+const FONT_SAMPLE = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ۝١';
+
+function getInitialFontKey() {
+  if (typeof window === 'undefined') return MUSHAF_FONTS[0].key;
+  const saved = localStorage.getItem(FONT_STORAGE_KEY);
+  return MUSHAF_FONTS.some((font) => font.key === saved) ? saved : MUSHAF_FONTS[0].key;
+}
 
 async function fetchMushafPage(pageNumber) {
   const key = Number(pageNumber);
@@ -39,14 +86,14 @@ async function fetchMushafPage(pageNumber) {
 
 function toArabicIndic(num) {
   const map = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-  return String(num).split('').map(ch => map[Number(ch)] ?? ch).join('');
+  return String(num).split('').map((ch) => map[Number(ch)] ?? ch).join('');
 }
 
 export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessionType = 'morning', language = 'en' }) {
   const safePages = useMemo(() => {
     const cleaned = (Array.isArray(pages) ? pages : [])
-      .map(n => Number(n))
-      .filter(n => Number.isFinite(n) && n >= 1 && n <= 604);
+      .map((n) => Number(n))
+      .filter((n) => Number.isFinite(n) && n >= 1 && n <= 604);
     return cleaned.length ? [...new Set(cleaned)].sort((a, b) => a - b) : [];
   }, [pages]);
 
@@ -71,13 +118,25 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
   const [pageData, setPageData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fontKey, setFontKey] = useState(getInitialFontKey);
+  const [showFontPicker, setShowFontPicker] = useState(false);
+  const touchStartRef = useRef(null);
 
   useEffect(() => {
     setIndex(0);
   }, [steps]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(FONT_STORAGE_KEY, fontKey);
+    } catch {
+      // ignore storage errors
+    }
+  }, [fontKey]);
+
   const currentStep = steps[index] || steps[0] || null;
   const currentPage = currentStep?.page || null;
+  const selectedFont = MUSHAF_FONTS.find((font) => font.key === fontKey) || MUSHAF_FONTS[0];
 
   useEffect(() => {
     let cancelled = false;
@@ -114,6 +173,32 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
     ? (language === 'ar' ? 'جلسة المساء' : 'Evening session')
     : (language === 'ar' ? 'جلسة الصباح' : 'Morning session');
 
+  const goPrev = () => setIndex((i) => Math.max(0, i - 1));
+  const goNext = () => setIndex((i) => Math.min(steps.length - 1, i + 1));
+
+  const handleTouchStart = (event) => {
+    const touch = event.touches?.[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (event) => {
+    const start = touchStartRef.current;
+    const touch = event.changedTouches?.[0];
+    touchStartRef.current = null;
+    if (!start || !touch) return;
+
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (Math.abs(deltaX) < 45 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+
+    // Swipe left goes next, swipe right goes previous (natural for page content).
+    if (deltaX < 0) goNext();
+    else goPrev();
+  };
+
+  const navButtonClass = 'inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold text-sm transition-colors min-h-[48px]';
+
   return (
     <div className="rounded-3xl border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
       <div className="px-4 sm:px-5 py-3 bg-emerald-50/80 dark:bg-emerald-950/30 border-b border-emerald-100 dark:border-emerald-800/50 flex flex-wrap items-center justify-between gap-3">
@@ -134,6 +219,16 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowFontPicker((value) => !value)}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-semibold"
+            aria-expanded={showFontPicker}
+            aria-controls="mushaf-font-picker"
+          >
+            <Type className="w-4 h-4" />
+            {language === 'ar' ? 'خط المصحف' : 'Mushaf font'}
+          </button>
           <div className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">
             {formatRepetitionLabel(currentStep.repetition, language)}
           </div>
@@ -142,33 +237,64 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
               ? `ص ${toArabicIndic(currentPage)} · ${toArabicIndic(safeRepetitions)} تكرارات`
               : `p. ${currentPage} · ${safeRepetitions}×`}
           </div>
-          <button
-            type="button"
-            onClick={() => setIndex(i => Math.max(0, i - 1))}
-            disabled={atStart}
-            className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-            aria-label={isRtl ? 'التكرار السابق' : 'Previous repetition'}
-          >
-            <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
-          </button>
-          <div className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-900 dark:text-emerald-100 text-center whitespace-nowrap">
-            {language === 'ar'
-              ? `${toArabicIndic(index + 1)} / ${toArabicIndic(steps.length)}`
-              : `${index + 1} / ${steps.length}`}
-          </div>
-          <button
-            type="button"
-            onClick={() => setIndex(i => Math.min(steps.length - 1, i + 1))}
-            disabled={atEnd}
-            className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-            aria-label={isRtl ? 'التكرار التالي' : 'Next repetition'}
-          >
-            <ChevronRight className="w-4 h-4 rtl:rotate-180" />
-          </button>
         </div>
       </div>
 
-      <div className="p-4 sm:p-6">
+      {showFontPicker && (
+        <div id="mushaf-font-picker" className="px-4 sm:px-5 py-4 border-b border-emerald-100 dark:border-emerald-800/50 bg-white dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <div>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                {language === 'ar' ? 'اختر خط الرسم العثماني' : 'Choose a Uthmani script font'}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {language === 'ar'
+                  ? 'اختر الخط الأنسب لك. يتم حفظ اختيارك على هذا الجهاز.'
+                  : 'Pick the style you prefer. Your choice is saved on this device.'}
+              </p>
+            </div>
+            <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+              {selectedFont.label}
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {MUSHAF_FONTS.map((font) => {
+              const active = font.key === fontKey;
+              return (
+                <button
+                  key={font.key}
+                  type="button"
+                  onClick={() => setFontKey(font.key)}
+                  className={`text-right rounded-2xl border px-3 py-3 transition-colors ${
+                    active
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 ring-1 ring-emerald-500/30'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-emerald-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      {language === 'ar' ? font.labelAr : font.label}
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full ${active ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                      {active ? (language === 'ar' ? 'المحدد' : 'Selected') : font.note}
+                    </span>
+                  </div>
+                  <div
+                    dir="rtl"
+                    className="text-[24px] sm:text-[28px] leading-[1.9] text-slate-900 dark:text-slate-100"
+                    style={{ fontFamily: font.css }}
+                  >
+                    {FONT_SAMPLE}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="p-4 sm:p-6" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
         {loading && (
           <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
@@ -206,16 +332,20 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
                   </div>
 
                   {/* Bismillah (except Al-Fatiha and At-Tawbah, and not for mid-surah continuation) */}
-                  {group.ayahs.some(a => a.numberInSurah === 1) && group.surahNum !== 1 && group.surahNum !== 9 && (
-                    <div className="text-center font-arabic text-2xl sm:text-3xl leading-loose text-slate-800 dark:text-slate-100 mb-4" dir="rtl">
+                  {group.ayahs.some((a) => a.numberInSurah === 1) && group.surahNum !== 1 && group.surahNum !== 9 && (
+                    <div
+                      className="text-center text-2xl sm:text-3xl leading-loose text-slate-800 dark:text-slate-100 mb-4"
+                      dir="rtl"
+                      style={{ fontFamily: selectedFont.css }}
+                    >
                       بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
                     </div>
                   )}
 
                   <div
                     dir="rtl"
-                    className="font-arabic text-[28px] sm:text-[34px] leading-[2.2] sm:leading-[2.25] text-slate-900 dark:text-slate-100 text-justify"
-                    style={{ wordSpacing: '0.08em' }}
+                    className="text-[28px] sm:text-[34px] leading-[2.2] sm:leading-[2.25] text-slate-900 dark:text-slate-100 text-justify"
+                    style={{ wordSpacing: '0.08em', fontFamily: selectedFont.css }}
                   >
                     {group.ayahs.map((ayah) => (
                       <span key={`${group.surahNum}-${ayah.numberInSurah}`}>
@@ -230,10 +360,39 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mx-auto max-w-3xl flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
               <span>{language === 'ar' ? 'المصدر: نص عثماني من واجهة AlQuran.cloud' : 'Source: Uthmani text via AlQuran.cloud API'}</span>
               <span>{language === 'ar' ? `صفحة المصحف ${currentPage} / 604` : `Mushaf page ${currentPage} / 604`}</span>
             </div>
+
+            <div className="mx-auto max-w-3xl grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={goPrev}
+                disabled={atStart}
+                className={navButtonClass}
+                aria-label={isRtl ? 'السابق' : 'Previous'}
+              >
+                <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
+                <span>{language === 'ar' ? 'السابق' : 'Previous'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={atEnd}
+                className={`${navButtonClass} bg-emerald-600 !text-white border-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500`}
+                aria-label={isRtl ? 'التالي' : 'Next'}
+              >
+                <span>{language === 'ar' ? 'التالي' : 'Next'}</span>
+                <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+              </button>
+            </div>
+
+            <p className="text-center text-[11px] text-slate-400 dark:text-slate-500">
+              {language === 'ar'
+                ? 'يمكنك أيضًا السحب يمينًا أو يسارًا للتنقل بين خطوات التكرار.'
+                : 'You can also swipe left or right to move between repetition steps.'}
+            </p>
           </div>
         )}
       </div>
@@ -247,7 +406,7 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
                 <button
                   key={p}
                   type="button"
-                  onClick={() => setIndex(Math.max(0, steps.findIndex(step => step.page === p)))}
+                  onClick={() => setIndex(Math.max(0, steps.findIndex((step) => step.page === p)))}
                   title={language === 'ar'
                     ? `الصفحة ${toArabicIndic(p)} · ${safeRepetitions} تكرارات`
                     : `Page ${p} · ${safeRepetitions} repetitions`}

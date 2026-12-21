@@ -161,12 +161,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onOp
             {/* Brand Logo + Badges Row */}
             <div className="flex items-center gap-3 mb-3 pr-10 rtl:pr-0 rtl:pl-10">
               <div className="w-12 h-12 rounded-xl overflow-hidden shadow-lg ring-2 ring-emerald-400/30 bg-emerald-950 shrink-0">
-                <img src={thabatLogo} alt="THABĀT Emblem" className="w-full h-full object-cover" />
+                <img src={thabatLogo} alt="Thabat Dhabt Emblem" className="w-full h-full object-cover" />
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>THABĀT | ثبات</span>
+                  <span>Thabat Dhabt | ثبات ضبط</span>
                 </div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 text-xs font-bold">
                   <span>{t('freeBadge')}</span>

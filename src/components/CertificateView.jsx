@@ -164,8 +164,8 @@ export default function CertificateView() {
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg mx-auto">
               {language === 'ar'
-                ? `لإتمام شهادة ثبات، أكمل جميع أيام خطتك (${metrics.totalDays || 0} يوماً) وجميع الجلسات المطلوبة (${metrics.totalSessionsTarget || 0} جلسة).`
-                : `To unlock your official Thabāt Certificate, complete your registered plan (${metrics.totalDays || 0} days and ${metrics.totalSessionsTarget || 0} required sessions).`}
+                ? `لإتمام شهادة ثبات ضبط، أكمل جميع أيام خطتك (${metrics.totalDays || 0} يوماً) وجميع الجلسات المطلوبة (${metrics.totalSessionsTarget || 0} جلسة).`
+                : `To unlock your official Thabat Dhabt Certificate, complete your registered plan (${metrics.totalDays || 0} days and ${metrics.totalSessionsTarget || 0} required sessions).`}
             </p>
           </div>
 
@@ -238,7 +238,7 @@ export default function CertificateView() {
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
               </div>
               <div className="text-xs uppercase tracking-widest text-slate-400 font-bold">
-                {certLanguage === 'ar' ? 'ثبات | برنامج قراءة القرآن الكريم' : "THABĀT | QUR'AN READING PROGRAMME"}
+                {certLanguage === 'ar' ? 'ثبات ضبط | الدقة والإتقان والسيطرة في الحفظ' : "THABAT DHABT | PRECISION, ACCURACY & CONTROL IN MEMORISATION"}
               </div>
               <h2 className="text-2xl sm:text-4xl print:text-3xl font-black text-emerald-900 font-arabic tracking-tight pt-1 print:pt-0">
                 {certLanguage === 'ar' ? "شهادة إتمام برنامج مراجعة القرآن الكريم" : "Certificate of Programme Completion"}
@@ -258,11 +258,11 @@ export default function CertificateView() {
               <p className="text-xs sm:text-base print:text-sm text-slate-700 max-w-2xl mx-auto leading-relaxed pt-2 print:pt-1">
                 {certLanguage === 'ar' ? (
                   <span>
-                    قد أتمّ بنجاح ومواظبة تامة برنامج «ثبات» لقراءة ومراجعة القرآن الكريم كاملاً في <strong>{certificate?.totalDays || metrics.totalDays || 0} يوماً</strong>، مستكملاً <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} ورداً</strong> وفق الخطة المقررة، ساعياً إلى ترسيخ الحفظ وتثبيت الآيات في الصدور.
+                    قد أتمّ بنجاح ومواظبة تامة برنامج «ثبات ضبط» لقراءة القرآن الكريم في <strong>{certificate?.totalDays || metrics.totalDays || 0} يوماً</strong>، مستكملاً <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} ورداً</strong> وفق الخطة المقررة، ساعياً إلى الدقة والإتقان والسيطرة في الحفظ.
                   </span>
                 ) : (
                   <span>
-                    has diligently and consistently completed the <strong>Thabāt Qur'an Reading Programme</strong> over <strong>{certificate?.totalDays || metrics.totalDays || 0} days</strong>, successfully completing <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} required sessions</strong> according to the registered plan, striving to anchor the Noble Qur'an firmly in the heart.
+                    has diligently and consistently completed the <strong>Thabat Dhabt Programme</strong> over <strong>{certificate?.totalDays || metrics.totalDays || 0} days</strong>, successfully completing <strong>{certificate?.totalSessionsTarget || metrics.totalSessionsTarget || 0} required sessions</strong> according to the registered plan, striving for precision, accuracy, and control in memorisation.
                   </span>
                 )}
               </p>
@@ -308,7 +308,7 @@ export default function CertificateView() {
               <div className="space-y-1 text-center sm:text-left rtl:sm:text-right">
                 <div className="font-bold text-slate-800 break-all">{certLanguage === 'ar' ? 'رقم الشهادة' : 'Certificate ID'}: <span className="font-mono text-emerald-800">{certificate.certificateNumber}</span></div>
                 <div className="text-[10px] text-slate-400">
-                  {certLanguage === 'ar' ? 'مسجّلة في سجل شهادات ثبات' : 'Recorded in the Thabāt Certificate Registry'}
+                  {certLanguage === 'ar' ? 'مسجّلة في سجل شهادات ثبات ضبط' : 'Recorded in the Thabat Dhabt Certificate Registry'}
                 </div>
               </div>
 

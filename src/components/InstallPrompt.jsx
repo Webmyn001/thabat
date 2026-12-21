@@ -118,11 +118,11 @@ export default function InstallPrompt() {
 
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Install THABĀT
+              Install Thabat Dhabt
               <span className="ml-2 font-arabic text-base text-emerald-700 dark:text-emerald-300" dir="rtl">ثبات</span>
             </p>
             <p className="mt-1 text-sm leading-5 text-slate-600 dark:text-slate-300">
-              Add THABĀT to your home screen for quick access and an app-like experience.
+              Add Thabat Dhabt to your home screen for quick access and an app-like experience.
             </p>
             <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400" dir="rtl">
               أضف «ثبات» إلى الشاشة الرئيسية للوصول السريع وتجربة أشبه بالتطبيق.

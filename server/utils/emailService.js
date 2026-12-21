@@ -10,7 +10,7 @@ import '../config/env.js';
 import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 
-const SENDER_NAME = 'THABĀT | ثبات';
+const SENDER_NAME = 'Thabat Dhabt | ثبات ضبط';
 const HOSTED_ON_RENDER = !!process.env.RENDER;
 
 function extractEmailAddress(value) {
@@ -77,17 +77,17 @@ export async function sendVerificationOtpEmail({ toEmail, fullName, otpCode, lan
 
   // Sender address: Matches verified Brevo email or default
   const defaultFrom = brevoUser 
-    ? `THABĀT | ثبات <${brevoUser}>` 
-    : 'THABĀT | ثبات <onboarding@resend.dev>';
+    ? `Thabat Dhabt | ثبات ضبط <${brevoUser}>` 
+    : 'Thabat Dhabt | ثبات ضبط <onboarding@resend.dev>';
   const fromEmail = process.env.EMAIL_FROM || defaultFrom;
 
   const subject = isPasswordReset
     ? (isAr
         ? `رمز إعادة تعيين كلمة مرور الإدارة في ثبات: ${otpCode}`
-        : `Your THABĀT Admin Password Reset Code: ${otpCode}`)
+        : `Your Thabat Dhabt Admin Password Reset Code: ${otpCode}`)
     : (isAr
         ? `رمز التحقق الخاص بك لمنصة ثبات: ${otpCode}`
-        : `Your THABĀT Verification Code: ${otpCode}`);
+        : `Your Thabat Dhabt Verification Code: ${otpCode}`);
 
   const htmlContent = `
 <!DOCTYPE html>
@@ -109,12 +109,12 @@ export async function sendVerificationOtpEmail({ toEmail, fullName, otpCode, lan
           <tr>
             <td style="background: linear-gradient(135deg, #064e3b 0%, #042f2e 100%); padding: 36px 30px; text-align: center; color: #ffffff;">
               <div style="font-size: 26px; font-weight: 900; letter-spacing: 1px; color: #ffffff; margin-bottom: 4px;">
-                THABĀT | ثبات
+                Thabat Dhabt | ثبات ضبط
               </div>
               <div style="font-size: 13px; color: #6ee7b7; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px;">
                 ${isPasswordReset
                   ? (isAr ? 'إعادة تعيين كلمة مرور الإدارة' : 'Administrator Password Reset')
-                  : (isAr ? 'برنامج قراءة القرآن الكريم' : "Qur'an Reading Programme")}
+                  : (isAr ? 'برنامج قراءة القرآن وحفظه بإتقان' : "Thabat Dhabt")}
               </div>
               <div style="margin-top: 14px; font-size: 15px; color: #a7f3d0; font-family: 'Amiri', 'Traditional Arabic', serif;">
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
@@ -176,10 +176,10 @@ export async function sendVerificationOtpEmail({ toEmail, fullName, otpCode, lan
           <tr>
             <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 30px; text-align: center;">
               <p style="font-size: 12px; font-weight: bold; color: #047857; margin: 0 0 4px;">
-                ${isAr ? 'تثبيت الحفظ بدوام المداومة' : 'Strengthening Hifz Through Consistency.'}
+                ${isAr ? 'الدقة والإتقان والسيطرة في الحفظ' : 'Precision, accuracy and control in memorisation.'}
               </p>
               <p style="font-size: 11px; color: #94a3b8; margin: 0;">
-                THABĀT — 100% Free Public Qur'an Revision Platform
+                Thabat Dhabt — Precision, accuracy and control in memorisation
               </p>
             </td>
           </tr>

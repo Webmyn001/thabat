@@ -33,13 +33,13 @@ app.use('/api/admin', adminRoutes);
 app.get('/api/health', (req, res) => {
   res.json({
     status: "healthy",
-    app: "THABĀT | ثبات",
+    app: "Thabat Dhabt | ثبات ضبط",
     timestamp: new Date().toISOString()
   });
 });
 
 app.listen(PORT, () => {
-  console.log(`[THABĀT Server] Running on http://localhost:${PORT}`);
+  console.log(`[Thabat Dhabt Server] Running on http://localhost:${PORT}`);
 });
 
 export default app;

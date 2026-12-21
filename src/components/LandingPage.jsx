@@ -43,7 +43,7 @@ export default function LandingPage({ onGoToRegister, onGoToLogin }) {
               <img src={thabatLogo} alt="THABĀT Emblem" className="w-full h-full object-cover" />
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-none">THABĀT | ثبات</div>
+              <div className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-none">{language === 'ar' ? 'ثبات ضبط' : 'Thabat Dhabt'}</div>
               <div className="text-xs text-emerald-300 font-medium mt-1">{t('descriptor')}</div>
             </div>
           </div>

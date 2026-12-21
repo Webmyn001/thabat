@@ -1,12 +1,12 @@
 import mongoose from 'mongoose';
 
 const SettingSchema = new mongoose.Schema({
-  appNameEn: { type: String, default: "THABĀT" },
-  appNameAr: { type: String, default: "ثبات" },
-  taglineEn: { type: String, default: "Strengthening Hifz Through Consistency." },
-  taglineAr: { type: String, default: "تثبيت الحفظ بدوام المداومة" },
-  descriptorEn: { type: String, default: "Qur'an Reading Programme" },
-  descriptorAr: { type: String, default: "برنامج قراءة القرآن الكريم" },
+  appNameEn: { type: String, default: "Thabat Dhabt" },
+  appNameAr: { type: String, default: "ثبات ضبط" },
+  taglineEn: { type: String, default: "Precision, accuracy and control in memorisation." },
+  taglineAr: { type: String, default: "الدقة والإتقان والسيطرة في الحفظ" },
+  descriptorEn: { type: String, default: "A Qur'an Memorisation & Reading Programme" },
+  descriptorAr: { type: String, default: "برنامج قراءة القرآن وحفظه بإتقان" },
   directorNameEn: { type: String, default: "Bello Muhyideen" },
   directorNameAr: { type: String, default: "بَلُّو محيي الدين" },
   signatureTitleEn: { type: String, default: "Programme Director & Founder" },

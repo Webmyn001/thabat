@@ -1,20 +1,19 @@
-# THABĀT | ثبات
+# Thabat Dhabt | ثبات ضبط
 
-> **Qur'an Reading Programme | برنامج قراءة القرآن الكريم**
-> *Strengthening Hifz Through Consistency | تثبيت الحفظ بدوام المداومة*  
+> **Precision, accuracy and control in memorisation | الدقة والإتقان والسيطرة في الحفظ**  
 > **100% Free Public Service (برنامج مجاني لوجه الله تعالى)**
 
 ---
 
 ## 📖 Overview
 
-**THABĀT (ثبات)** is a public, bilingual (English & Arabic) Qur'an reading platform. Participants choose their own daily pages and Tikrar repetitions; the app builds a personal reading plan, splits each day into a morning and an evening session, and tracks consistency.
+**Thabat Dhabt (ثبات ضبط)** is a public, bilingual (English & Arabic) Qur'an reading and memorisation platform. Participants choose their own daily pages and Tikrar repetitions; the app builds a personal reading plan, splits each day into a morning and an evening session, and tracks consistency with precision.
 
 ---
 
 ## 🗓 How the Reading Plan Works
 
-| Step | What you choose | What THABĀT does |
+| Step | What you choose | What Thabat Dhabt does |
 |---|---|---|
 | **1** | Daily pages (1–60) | Distributes the 604-page Mushaf across your plan days and calculates the duration automatically. |
 | **2** | Morning + evening sessions | Creates two sessions every day from your assigned pages. |

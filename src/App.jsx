@@ -123,7 +123,7 @@ function AppContent() {
             <img src={thabatLogo} alt="THABĀT Emblem" className="w-full h-full object-cover" />
           </div>
           <span className="text-sm font-bold tracking-wide text-emerald-800 dark:text-emerald-300">
-            THABĀT | ثبات...
+            Thabat Dhabt | ثبات ضبط...
           </span>
         </div>
       </div>
@@ -196,7 +196,7 @@ function AppContent() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-700 dark:text-slate-300">
-                THABĀT | ثبات
+                Thabat Dhabt | ثبات ضبط
               </span>
               <span>• {t('descriptor')}</span>
             </div>
@@ -221,7 +221,7 @@ function AppContent() {
               </a>
               <span className="hidden sm:inline">•</span>
               <a 
-                href="https://wa.me/2349164028709?text=Assalamu%20Alaikum%2C%20I%20need%20support%20with%20THAB%C4%80T."
+                href="https://wa.me/2349164028709?text=Assalamu%20Alaikum%2C%20I%20need%20support%20with%20Thabat%20Dhabt."
                 target="_blank"
                 rel="noopener noreferrer"
                 title="+234 916 402 8709"
@@ -234,7 +234,7 @@ function AppContent() {
             </div>
 
             <div>
-              <span>© {new Date().getFullYear()} THABĀT. {t('freeBadge')}.</span>
+              <span>© {new Date().getFullYear()} Thabat Dhabt. {t('freeBadge')}.</span>
             </div>
           </div>
         </div>

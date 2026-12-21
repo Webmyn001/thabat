@@ -42,12 +42,12 @@ export default function WelcomeModal() {
           </h2>
           <div className="flex items-center gap-2 mt-1">
             <span className="text-xl sm:text-2xl font-bold font-arabic text-emerald-200">
-              ثبات — برنامج قراءة القرآن الكريم
+              ثبات ضبط — الدقة والإتقان والسيطرة في الحفظ
             </span>
           </div>
 
           <p className="mt-3 text-emerald-100/90 text-sm sm:text-base leading-relaxed">
-            Welcome to your personal Qur'an reading plan. Choose a pace that fits you, read with consistency, and track your progress day by day.
+            Welcome to Thabat Dhabt. Choose a pace that fits you, read with consistency, and build precision, accuracy, and control in your memorisation.
           </p>
         </div>
 
