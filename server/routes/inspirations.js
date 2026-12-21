@@ -9,7 +9,11 @@ const router = express.Router();
 // Deterministic daily selection based on calendar date (consistent across all users, devices, and refreshes)
 router.get('/daily', (req, res) => {
   try {
-    const inspirations = store.find('inspirations', i => i.isPublished !== false);
+    // Only serve complete reminders. A partially synced/legacy record (for example
+    // one with only a category) must never reach the UI as an empty inspiration card.
+    const inspirations = store.find('inspirations', i =>
+      i.isPublished !== false && !!i.arabicText && !!i.englishText
+    );
     if (!inspirations || inspirations.length === 0) {
       return res.status(404).json({ error: "No inspiration reminders found." });
     }
@@ -37,7 +41,9 @@ router.get('/daily', (req, res) => {
 router.get('/archive', (req, res) => {
   try {
     const { category, search } = req.query;
-    let list = store.find('inspirations', i => i.isPublished !== false);
+    let list = store.find('inspirations', i =>
+      i.isPublished !== false && !!i.arabicText && !!i.englishText
+    );
 
     if (category && category !== 'all') {
       list = list.filter(i => i.category === category);

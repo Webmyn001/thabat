@@ -67,7 +67,7 @@ export function ProgramProvider({ children }) {
       const res = await fetch(`${API_BASE}/inspirations/daily`);
       if (res.ok) {
         const data = await res.json();
-        if (data?.reminder) {
+        if (data?.reminder?.arabicText && data.reminder.englishText) {
           setDailyInspiration(data.reminder);
           return;
         }
