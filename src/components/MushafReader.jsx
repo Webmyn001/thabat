@@ -176,7 +176,7 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
     setToast(language === 'ar'
       ? `${label} — اقرأ صفحة ${toArabicIndic(currentStep.page)}`
       : `${label} — read page ${currentStep.page}`);
-    const timer = setTimeout(() => setToast(null), 1800);
+    const timer = setTimeout(() => setToast(null), 2600);
     return () => clearTimeout(timer);
   }, [index, currentStep, language]);
 
@@ -374,8 +374,13 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
 
       <div className="relative p-3 sm:p-5" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
         {toast && (
-          <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 px-4 py-2 rounded-full bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-900/20 animate-fadeIn">
-            {toast}
+          <div className="pointer-events-none fixed left-1/2 top-4 sm:top-6 z-[70] -translate-x-1/2 w-[min(92vw,420px)] animate-fadeIn">
+            <div className="rounded-2xl bg-emerald-700 text-white px-4 py-3 shadow-2xl shadow-emerald-950/30 border border-emerald-500/40 text-center">
+              <div className="text-[11px] uppercase tracking-wide text-emerald-100/90 font-semibold mb-0.5">
+                {language === 'ar' ? 'تنبيه التكرار' : 'Tikrar reminder'}
+              </div>
+              <div className="text-sm sm:text-base font-extrabold leading-snug">{toast}</div>
+            </div>
           </div>
         )}
         <div className="mx-auto max-w-3xl rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-4 py-2.5 text-center text-xs font-bold text-emerald-900 dark:text-emerald-200 mb-4">
