@@ -160,6 +160,25 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
   const currentStep = steps[index] || steps[0] || null;
   const currentPage = currentStep?.page || null;
   const selectedFont = MUSHAF_FONTS.find((font) => font.key === fontKey) || MUSHAF_FONTS[0];
+  const [toast, setToast] = useState(null);
+  const prevStepKeyRef = useRef('');
+
+  useEffect(() => {
+    if (!currentStep) return;
+    const key = `${currentStep.page}-${currentStep.repetition}-${index}`;
+    if (!prevStepKeyRef.current) {
+      prevStepKeyRef.current = key;
+      return;
+    }
+    if (prevStepKeyRef.current === key) return;
+    prevStepKeyRef.current = key;
+    const label = formatRepetitionLabel(currentStep.repetition, language);
+    setToast(language === 'ar'
+      ? `${label} — اقرأ صفحة ${toArabicIndic(currentStep.page)}`
+      : `${label} — read page ${currentStep.page}`);
+    const timer = setTimeout(() => setToast(null), 1800);
+    return () => clearTimeout(timer);
+  }, [index, currentStep, language]);
 
   useEffect(() => {
     let cancelled = false;
@@ -353,7 +372,12 @@ export default function MushafReader({ pages = [], repetitionsPerPage = 5, sessi
         </div>
       )}
 
-      <div className="p-3 sm:p-5" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+      <div className="relative p-3 sm:p-5" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+        {toast && (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 px-4 py-2 rounded-full bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-900/20 animate-fadeIn">
+            {toast}
+          </div>
+        )}
         <div className="mx-auto max-w-3xl rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-4 py-2.5 text-center text-xs font-bold text-emerald-900 dark:text-emerald-200 mb-4">
           {language === 'ar'
             ? `${formatRepetitionLabel(currentStep.repetition, 'ar')} — اقرأ صفحة المصحف ${toArabicIndic(currentPage)} كما هي في الورق (١٥ سطرًا ثابتًا) قبل الانتقال للتالية.`

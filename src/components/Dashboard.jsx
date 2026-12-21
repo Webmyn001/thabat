@@ -480,16 +480,7 @@ export default function Dashboard({ setActiveTab }) {
                           <span>{markLabel}</span>
                         </button>
                       )}
-                      <button
-                        onClick={() => setSelectedSessionId(session.id)}
-                        className={`py-3 px-4 rounded-xl border text-xs font-bold transition-colors ${
-                          selectedSession?.id === session.id
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        {language === 'ar' ? 'افتح التكرار' : 'Open Tikrar'}
-                      </button>
+                      
                     </div>
                   </div>
                 );
