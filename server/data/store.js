@@ -74,9 +74,25 @@ export async function initStore() {
     const mongoUri = process.env.MONGODB_URI;
     if (mongoUri && (mongoUri.startsWith('mongodb://') || mongoUri.startsWith('mongodb+srv://'))) {
       try {
-        await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 8000 });
+        const connectOptions = { serverSelectionTimeoutMS: 8000 };
+        // Defensive: some hosted envs paste a URI with a malformed db-name segment
+        // (e.g. trailing slash) which can produce "Invalid namespace specified .../.users".
+        // Only override when a db name is present but invalid; do not override an empty
+        // db name (mongoose defaults to "test") to avoid switching existing deployments.
+        try {
+          const url = new URL(mongoUri.replace('mongodb+srv://', 'https://').replace('mongodb://', 'http://'));
+          const raw = (url.pathname || '').replace(/^\/+/, '');
+          const dbName = decodeURIComponent(raw).trim();
+          if (dbName && /[\/\\. "$*<>:|?]/.test(dbName)) {
+            connectOptions.dbName = (process.env.MONGODB_DB_NAME || dbName.replace(/[\/\\. "$*<>:|?]/g, '').trim() || 'thabat');
+          }
+        } catch {
+          // If URL parsing fails, let mongoose handle the URI as-is.
+        }
+        await mongoose.connect(mongoUri, connectOptions);
         isMongoConnected = true;
-        console.log(`✔ [Database] Successfully connected to MongoDB Atlas`);
+        const dbName = mongoose.connection?.name || connectOptions.dbName || '(default)';
+        console.log(`✔ [Database] Successfully connected to MongoDB Atlas (db: ${dbName})`);
 
         // Sync from MongoDB Atlas into memory
         await syncFromMongo();
