@@ -250,14 +250,14 @@ export default function CertificateView() {
                 {certLanguage === 'ar' ? 'ثبات ضبط | الدقة والإتقان والسيطرة في الحفظ' : "THABAT DHABT | PRECISION, ACCURACY & CONTROL IN MEMORISATION"}
               </div>
               <h2 className="text-2xl sm:text-4xl print:text-3xl font-black text-emerald-900 font-arabic tracking-tight pt-1 print:pt-0">
-                {certLanguage === 'ar' ? "شهادة إتمام برنامج مراجعة القرآن الكريم" : "Certificate of Programme Completion"}
+                {certLanguage === 'ar' ? 'شهادة إتمام برنامج المراجعة' : 'Certificate of Programme Completion'}
               </h2>
             </div>
 
             {/* Recipient Statement */}
             <div className="text-center my-6 space-y-3 print:my-3 print:space-y-1">
               <p className="text-xs sm:text-sm text-slate-500 uppercase tracking-wider font-semibold">
-                {certLanguage === 'ar' ? "تَشْهَدُ إِدَارَةُ بَرْنَامَجِ ثَبَاتٍ بِأَنَّ الحَافِظَ / الحَافِظَةَ:" : "This is to certify that the Hafidh / Hafidhah:"}
+                {certLanguage === 'ar' ? 'تشهد هذه الشهادة بأن المشارك / المشاركة:' : 'This is to certify that the participant:'}
               </p>
               
               <div className="text-xl sm:text-4xl print:text-3xl font-extrabold text-emerald-800 border-b-2 border-emerald-600/30 inline-block px-3 sm:px-8 py-2 print:py-1 break-words max-w-full">
