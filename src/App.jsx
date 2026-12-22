@@ -7,6 +7,7 @@ import LandingPage from './components/LandingPage';
 import AuthModal from './components/AuthModal';
 import AdminAuthModal from './components/AdminAuthModal';
 import Dashboard from './components/Dashboard';
+import TodayTaskPage from './components/TodayTaskPage';
 import ProgressPage from './components/ProgressPage';
 import HistoryPage from './components/HistoryPage';
 import LeaderboardPage from './components/LeaderboardPage';
@@ -16,8 +17,6 @@ import AdminDashboard from './components/AdminDashboard';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
 import InstallPrompt from './components/InstallPrompt';
 import { Mail, Phone } from 'lucide-react';
-
-import thabatLogo from './assets/Elegant Thabāt Qur’an Emblem.png';
 
 function AppContent() {
   const { isAuthenticated, isAdmin, loading } = useAuth();
@@ -32,7 +31,7 @@ function AppContent() {
   React.useEffect(() => {
     if (loading) return undefined;
 
-    const PROTECTED_TABS = ['dashboard', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
+    const PROTECTED_TABS = ['dashboard', 'today', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
 
     const clearDeepLink = () => {
       if (window.location.hash) {
@@ -46,7 +45,7 @@ function AppContent() {
       const tabParam = params.get('tab')?.toLowerCase();
       const target = tabParam || hash;
 
-      const validTabs = ['landing', 'dashboard', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
+      const validTabs = ['landing', 'dashboard', 'today', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
       if (!validTabs.includes(target)) return;
 
       // Never leave a signed-out visitor on a protected hash: render the
@@ -81,7 +80,7 @@ function AppContent() {
   // tab, fall back to the landing page and drop the stale deep link.
   React.useEffect(() => {
     if (loading || isAuthenticated) return;
-    const protectedTabs = ['dashboard', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
+    const protectedTabs = ['dashboard', 'today', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
     if (protectedTabs.includes(activeTab)) {
       setActiveTab('landing');
       if (window.location.hash) {
@@ -103,7 +102,7 @@ function AppContent() {
   React.useEffect(() => {
     if (isAuthenticated) {
       const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-      const deepLinkedTabs = ['dashboard', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
+      const deepLinkedTabs = ['dashboard', 'today', 'progress', 'history', 'leaderboard', 'certificate', 'settings', 'admin'];
 
       if (hash === 'admin' && isAdmin) {
         setActiveTab('admin');
@@ -115,16 +114,24 @@ function AppContent() {
     }
   }, [isAuthenticated, isAdmin]);
 
-  if (loading) {
+  const [minSplashDone, setMinSplashDone] = React.useState(false);
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => setMinSplashDone(true), 1800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (loading || !minSplashDone) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-16 h-16 rounded-3xl overflow-hidden shadow-2xl ring-4 ring-emerald-500/20 animate-pulse bg-emerald-950">
-            <img src={thabatLogo} alt="THABĀT Emblem" className="w-full h-full object-cover" />
+          <div className="w-20 h-20 rounded-3xl overflow-hidden shadow-2xl ring-4 ring-emerald-500/20 animate-pulse bg-emerald-950">
+            <img src="/icon-192.png" alt="Thabat Dhabt" className="w-full h-full object-cover" width="80" height="80" loading="eager" decoding="async" />
           </div>
-          <span className="text-sm font-bold tracking-wide text-emerald-800 dark:text-emerald-300">
-            Thabat Dhabt | ثبات ضبط...
-          </span>
+          <div className="text-center">
+            <div className="text-sm font-bold tracking-wide text-emerald-800 dark:text-emerald-300">Thabat Dhabt | ثبات ضبط</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t('loading')}</div>
+          </div>
         </div>
       </div>
     );
@@ -157,6 +164,7 @@ function AppContent() {
 
         {/* Authenticated Participant Views */}
         {isAuthenticated && activeTab === 'dashboard' && <Dashboard setActiveTab={setActiveTab} />}
+        {isAuthenticated && activeTab === 'today' && <TodayTaskPage setActiveTab={setActiveTab} />}
         {isAuthenticated && activeTab === 'progress' && <ProgressPage setActiveTab={setActiveTab} />}
         {isAuthenticated && activeTab === 'history' && <HistoryPage />}
         {isAuthenticated && activeTab === 'leaderboard' && <LeaderboardPage />}

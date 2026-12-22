@@ -29,6 +29,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenLogin, onOpenReg
 
   const navigationItems = [
     { id: 'dashboard', label: t('navDashboard'), icon: BookOpen },
+    { id: 'today', label: language === 'ar' ? 'مهمة اليوم' : "Today's Task", icon: Flame },
     { id: 'progress', label: t('navProgress'), icon: BarChart3 },
     { id: 'history', label: t('navHistory'), icon: Calendar },
     { id: 'leaderboard', label: t('navLeaderboard'), icon: Trophy },
